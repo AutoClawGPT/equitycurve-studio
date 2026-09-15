@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import {
+  CLAWRENA_MINT,
   FEATURED_TOKENIZED_AGENT,
   PRIMARY_LAUNCH_AGENT_ID,
 } from "@/lib/constants";
@@ -49,6 +50,7 @@ export default function AgentsPage() {
       name: FEATURED_TOKENIZED_AGENT.name,
       status: FEATURED_TOKENIZED_AGENT.status,
       tokenAddress: FEATURED_TOKENIZED_AGENT.tokenAddress,
+      wallet: FEATURED_TOKENIZED_AGENT.wallet,
     } as ClawPumpAgent);
 
   const others = agents.filter((a) => a.id !== FEATURED_TOKENIZED_AGENT.id);
@@ -63,8 +65,9 @@ export default function AgentsPage() {
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">
           Live inventory from Partner API when{" "}
           <code>CLAWPUMP_API_KEY</code> is set; otherwise verified fallbacks.
-          Featured tokenized agent is <strong>CLAWRENA</strong>. Use{" "}
-          <strong>CLAWRENAi</strong> for a new stock-paired launch.
+          The <strong>only</strong> primary Stocklana agent/token is{" "}
+          <strong>CLAWRENA</strong>. Other agents are inventory only — never
+          treated as the launch target for this project.
         </p>
       </div>
 
@@ -76,12 +79,12 @@ export default function AgentsPage() {
       {error && <Alert variant="danger">{error}</Alert>}
       {loading && <p className="text-sm text-zinc-500">Loading agents…</p>}
 
-      {/* Featured CLAWRENA */}
+      {/* Primary CLAWRENA */}
       <Card className="border-amber-500/40 bg-gradient-to-br from-amber-500/10 to-transparent">
         <CardHeader>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Star className="h-5 w-5 text-amber-400" />
-            <Badge variant="warn">Featured tokenized agent</Badge>
+            <Badge variant="warn">Primary · CLAWRENA</Badge>
             <Badge variant="outline">{FEATURED_TOKENIZED_AGENT.pairNote}</Badge>
             <Badge
               variant={
@@ -96,20 +99,25 @@ export default function AgentsPage() {
           </CardTitle>
           <CardDescription>
             Agent id <code>{featured.id}</code>
-            {featured.wallet || featured.walletAddress ? (
-              <>
-                {" "}
-                · wallet{" "}
-                {shortenAddress(
-                  String(featured.wallet || featured.walletAddress)
-                )}
-              </>
-            ) : null}
+            {" · "}
+            wallet{" "}
+            {shortenAddress(
+              String(
+                featured.wallet ||
+                  featured.walletAddress ||
+                  FEATURED_TOKENIZED_AGENT.wallet
+              )
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="font-mono text-xs text-zinc-300 break-all">
-            Mint: {FEATURED_TOKENIZED_AGENT.tokenAddress}
+            Mint: {CLAWRENA_MINT}
+          </p>
+          <p className="text-sm text-zinc-400">
+            Already launched on ClawPump (one token per agent). Stock track =
+            Meteora CLAWRENA/stock pairing plan — not a second{" "}
+            <code>/launch</code>.
           </p>
           <div className="flex flex-wrap gap-2">
             <a
@@ -121,6 +129,9 @@ export default function AgentsPage() {
                 Open on ClawPump <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             </a>
+            <Link href="/launch/clawpump">
+              <Button>Stock-pair plan</Button>
+            </Link>
             <Link href={`/api/clawpump/agents/${FEATURED_TOKENIZED_AGENT.id}`}>
               <Button variant="outline">API detail</Button>
             </Link>
@@ -128,68 +139,68 @@ export default function AgentsPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {others.map((a) => {
-          const isLaunch = a.id === PRIMARY_LAUNCH_AGENT_ID;
-          return (
-            <Card
-              key={a.id}
-              className={isLaunch ? "border-cyan-500/30" : undefined}
-            >
-              <CardHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>{String(a.name || a.displayName || a.id)}</CardTitle>
-                  {isLaunch && (
-                    <Badge className="bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
-                      NEW stock-pair launch
-                    </Badge>
-                  )}
-                  <Badge
-                    variant={
-                      String(a.status) === "running" ? "success" : "outline"
-                    }
-                  >
-                    {String(a.status || "unknown")}
-                  </Badge>
-                </div>
-                <CardDescription className="font-mono text-[11px]">
-                  {a.id}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm text-zinc-400">
-                {(a.wallet || a.walletAddress) && (
-                  <p>
-                    Wallet:{" "}
-                    <span className="font-mono text-zinc-300">
-                      {shortenAddress(String(a.wallet || a.walletAddress), 6)}
-                    </span>
-                  </p>
-                )}
-                <p>
-                  Token:{" "}
-                  {a.tokenAddress ? (
-                    <span className="font-mono text-zinc-300">
-                      {shortenAddress(String(a.tokenAddress), 6)}
-                    </span>
-                  ) : (
-                    <span className="text-zinc-500">none yet</span>
-                  )}
-                </p>
-                {Array.isArray(a.skills) && a.skills.length > 0 && (
-                  <p>Skills: {(a.skills as string[]).join(", ")}</p>
-                )}
-                {isLaunch && (
-                  <Link href="/launch/clawpump">
-                    <Button size="sm" className="mt-2">
-                      Launch stock pair
-                    </Button>
-                  </Link>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      {others.length > 0 && (
+        <>
+          <h2 className="text-sm font-semibold uppercase tracking-widest text-zinc-500">
+            Other agents (inventory only)
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {others.map((a) => {
+              const isPrimary = a.id === PRIMARY_LAUNCH_AGENT_ID;
+              return (
+                <Card key={a.id}>
+                  <CardHeader>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle>
+                        {String(a.name || a.displayName || a.id)}
+                      </CardTitle>
+                      {isPrimary && (
+                        <Badge variant="warn">primary</Badge>
+                      )}
+                      <Badge
+                        variant={
+                          String(a.status) === "running" ? "success" : "outline"
+                        }
+                      >
+                        {String(a.status || "unknown")}
+                      </Badge>
+                    </div>
+                    <CardDescription className="font-mono text-[11px]">
+                      {a.id}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-sm text-zinc-400">
+                    {(a.wallet || a.walletAddress) && (
+                      <p>
+                        Wallet:{" "}
+                        <span className="font-mono text-zinc-300">
+                          {shortenAddress(
+                            String(a.wallet || a.walletAddress),
+                            6
+                          )}
+                        </span>
+                      </p>
+                    )}
+                    <p>
+                      Token:{" "}
+                      {a.tokenAddress ? (
+                        <span className="font-mono text-zinc-300">
+                          {shortenAddress(String(a.tokenAddress), 6)}
+                        </span>
+                      ) : (
+                        <span className="text-zinc-500">none yet</span>
+                      )}
+                    </p>
+                    {Array.isArray(a.skills) && a.skills.length > 0 && (
+                      <p>Skills: {(a.skills as string[]).join(", ")}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   type PumpPair,
 } from "@/lib/clawpump";
 import {
+  CLAWRENA_MINT,
   CLAWPUMP_AGENTS,
   FEATURED_TOKENIZED_AGENT,
   LINKS,
@@ -31,6 +32,7 @@ function pickPairs(
 /**
  * Live Stocklana dual-track automation status.
  * Never returns secrets (no API key / private key values).
+ * Primary agent/token is CLAWRENA only.
  */
 export async function GET() {
   const keyConfigured = Boolean(process.env.CLAWPUMP_API_KEY);
@@ -38,19 +40,21 @@ export async function GET() {
   let pumpPairsStockCount: number | null = null;
   let pumpPairsFallback = !keyConfigured;
   let pumpPairsError: string | undefined;
-  let clawrenaiLive: {
+  let clawrenaLive: {
     ready: boolean;
     id: string;
     name: string;
     status?: string | null;
     tokenAddress?: string | null;
+    wallet?: string | null;
     source: "live" | "fallback";
   } = {
     ready: true,
-    id: CLAWPUMP_AGENTS.CLAWRENAi.id,
-    name: CLAWPUMP_AGENTS.CLAWRENAi.name,
-    status: CLAWPUMP_AGENTS.CLAWRENAi.status,
-    tokenAddress: CLAWPUMP_AGENTS.CLAWRENAi.tokenAddress,
+    id: CLAWPUMP_AGENTS.CLAWRENA.id,
+    name: CLAWPUMP_AGENTS.CLAWRENA.name,
+    status: CLAWPUMP_AGENTS.CLAWRENA.status,
+    tokenAddress: CLAWPUMP_AGENTS.CLAWRENA.tokenAddress,
+    wallet: CLAWPUMP_AGENTS.CLAWRENA.wallet,
     source: "fallback",
   };
 
@@ -76,7 +80,6 @@ export async function GET() {
         ).toUpperCase();
         return stockMints.has(mint) || stockSymbols.has(sym);
       }).length;
-      // If filter yields 0 but pairs exist, report total assets as capability hint
       if (pumpPairsStockCount === 0 && pairs.length > 0) {
         pumpPairsStockCount = pairs.length;
       }
@@ -94,18 +97,24 @@ export async function GET() {
         name?: string;
         status?: string;
         tokenAddress?: string | null;
+        wallet?: string;
+        walletAddress?: string;
       }>(`/agents/${PRIMARY_LAUNCH_AGENT_ID}`);
-      clawrenaiLive = {
+      clawrenaLive = {
         ready: Boolean(agent?.id || agent),
         id: agent?.id || PRIMARY_LAUNCH_AGENT_ID,
-        name: agent?.name || CLAWPUMP_AGENTS.CLAWRENAi.name,
+        name: agent?.name || CLAWPUMP_AGENTS.CLAWRENA.name,
         status: agent?.status ?? null,
-        tokenAddress: agent?.tokenAddress ?? null,
+        tokenAddress: agent?.tokenAddress ?? CLAWRENA_MINT,
+        wallet:
+          agent?.wallet ||
+          agent?.walletAddress ||
+          FEATURED_TOKENIZED_AGENT.wallet,
         source: "live",
       };
     } catch (e) {
-      clawrenaiLive = {
-        ...clawrenaiLive,
+      clawrenaLive = {
+        ...clawrenaLive,
         ready: true,
         source: "fallback",
       };
@@ -139,15 +148,18 @@ export async function GET() {
     time: new Date().toISOString(),
     clawpump: {
       keyConfigured,
-      // never include the key
+      primaryAgent: "CLAWRENA",
       featuredClawrena: {
-        mint: FEATURED_TOKENIZED_AGENT.tokenAddress,
+        mint: CLAWRENA_MINT,
         name: FEATURED_TOKENIZED_AGENT.name,
         agentId: FEATURED_TOKENIZED_AGENT.id,
+        wallet: FEATURED_TOKENIZED_AGENT.wallet,
         tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
         pairNote: FEATURED_TOKENIZED_AGENT.pairNote,
       },
-      clawrenai: clawrenaiLive,
+      clawrena: clawrenaLive,
+      stockPairTrack:
+        "Meteora CLAWRENA × stock quote plan — not a second ClawPump /launch",
       pumpPairsStockCount,
       pumpPairsFallback,
       ...(pumpPairsError ? { pumpPairsError } : {}),
@@ -163,8 +175,8 @@ export async function GET() {
     },
     honesty: {
       clawpump:
-        "ClawPump does stock-paired pump.fun via pumpQuoteMint — not Meteora DBC create.",
-      dbc: "Meteora DBC is SDK/scripts (configs + DynamicBondingCurveClient). No ClawPump DBC-create endpoints.",
+        "CLAWRENA already has a mint (one token per agent). Do not call /launch for a second mint. Stock track = Meteora pairing plan.",
+      dbc: "Meteora DBC is SDK/scripts (configs + DynamicBondingCurveClient). No invented ClawPump DBC-create endpoints.",
     },
   });
 }

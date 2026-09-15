@@ -32,59 +32,80 @@ export const STOCK_QUOTES = {
   },
 } as const;
 
-/** Featured live tokenized agent (CLAWRENA / SOL on pump.fun) */
+/**
+ * THE hackathon tokenized agent — CLAWRENA only.
+ * ClawPump allows one token per agent; CLAWRENA already has a mint.
+ */
 export const FEATURED_TOKENIZED_AGENT = {
   id: "c117ac54-5e58-45a7-bbc1-49947f63ae95",
   name: "CLAWRENA",
+  wallet: "7mxJGKLmznGDx1pUMXxgQzfJxZfjRZdTDNK9q245C1e2",
   tokenAddress: "7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene",
   tokenUrl:
     "https://clawpump.tech/tokens/7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene",
-  pairNote: "pump.fun CLAWRENA/SOL",
+  pairNote: "pump.fun CLAWRENA/SOL — primary Stocklana token",
   status: "stopped",
 } as const;
 
+/** Alias used across the app — always CLAWRENA */
+export const PRIMARY_AGENT = FEATURED_TOKENIZED_AGENT;
+
+/** Primary agent id for UI defaults / pipeline (CLAWRENA only) */
+export const PRIMARY_LAUNCH_AGENT_ID = FEATURED_TOKENIZED_AGENT.id;
+
+/** CLAWRENA mint (pump.fun) */
+export const CLAWRENA_MINT = FEATURED_TOKENIZED_AGENT.tokenAddress;
+
+/**
+ * Convenience shape matching older CLAWPUMP_AGENTS.CLAWRENA lookups.
+ * Prefer PRIMARY_AGENT / FEATURED_TOKENIZED_AGENT in new code.
+ */
 export const CLAWPUMP_AGENTS = {
-  CLAWRENAi: {
+  CLAWRENA: {
+    id: FEATURED_TOKENIZED_AGENT.id,
+    name: FEATURED_TOKENIZED_AGENT.name,
+    wallet: FEATURED_TOKENIZED_AGENT.wallet,
+    status: FEATURED_TOKENIZED_AGENT.status,
+    tokenAddress: FEATURED_TOKENIZED_AGENT.tokenAddress,
+    note: "THE hackathon token — already launched on ClawPump (one mint per agent)",
+  },
+} as const;
+
+/**
+ * Secondary inventory only (API fallback / agents page).
+ * Never treat these as the primary launch / demo agent.
+ */
+export const OTHER_AGENTS = [
+  {
     id: "ad3b3401-2a15-4cd0-bdf5-05dd7fb4dcfb",
     name: "CLAWRENAi",
     wallet: "y3E4zpej4wLZrH5pBUbeLcYA1kV9vyemmbiqb3pcsf9",
     status: "running",
     tokenAddress: null as string | null,
-    note: "Primary agent for NEW stock-paired launch — no token yet",
+    note: "Other agent — NOT the Stocklana primary; do not launch against it for this project",
   },
-  CLAWRENA: {
-    id: FEATURED_TOKENIZED_AGENT.id,
-    name: FEATURED_TOKENIZED_AGENT.name,
-    wallet: "",
-    status: FEATURED_TOKENIZED_AGENT.status,
-    tokenAddress: FEATURED_TOKENIZED_AGENT.tokenAddress,
-    note: "Featured live tokenized agent",
-  },
-  AUGUST_17: {
+  {
     id: "unknown",
     name: "17 August",
     wallet: "",
     status: "unknown",
     tokenAddress: "4LHKqqRqnjePrYzy4dtEVwvPF5B2q4zhKsPkY1QANJ4C",
   },
-  ANSEM_CLAW_CLI: {
+  {
     id: "22bcd500-979e-40c1-b5c2-554b1f37d05f",
     name: "Ansem Claw Cli",
     wallet: "",
     status: "stopped",
     tokenAddress: "5PL9mE7V1g9XyZhb3UhFxjLRncTEUPWD4FCSWx8FSWhK",
   },
-  CLAW_GANG: {
+  {
     id: "44a42e8a-d415-432d-9a4b-560c076053e9",
     name: "Claw Gang",
     wallet: "",
     status: "running",
     tokenAddress: null as string | null,
   },
-} as const;
-
-/** Use CLAWRENAi for NEW stock-paired ClawPump launches */
-export const PRIMARY_LAUNCH_AGENT_ID = CLAWPUMP_AGENTS.CLAWRENAi.id;
+] as const;
 
 export const CLAWPUMP_API_BASE = "https://clawpump.tech/api/v1";
 

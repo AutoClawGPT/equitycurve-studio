@@ -9,12 +9,12 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
+  CLAWRENA_MINT,
   DBC_PROGRAM_ID,
   FEATURED_TOKENIZED_AGENT,
   MIGRATION_USD_HINT,
   PRIMARY_LAUNCH_AGENT_ID,
   STOCK_QUOTES,
-  CLAWPUMP_AGENTS,
 } from "@/lib/constants";
 import { Activity, ExternalLink, LineChart, Rocket, Shield, Star } from "lucide-react";
 import { shortenAddress } from "@/lib/utils";
@@ -28,11 +28,13 @@ export default function HomePage() {
           EquityCurve Studio
         </h1>
         <p className="max-w-2xl text-lg text-zinc-400">
-          Issuer + agent console for launching and monitoring{" "}
-          <span className="text-emerald-400">equity-like Meteora DBC</span> pools
-          quoted in tokenized stocks — plus{" "}
-          <span className="text-cyan-400">ClawPump stock-paired</span> agent
-          token launches. Working code beats slides.
+          Issuer + agent console built around{" "}
+          <span className="text-amber-400">CLAWRENA</span> — the launched
+          ClawPump token — plus{" "}
+          <span className="text-emerald-400">equity-like Meteora DBC</span>{" "}
+          pools and a{" "}
+          <span className="text-cyan-400">CLAWRENA × stock (Meteora)</span>{" "}
+          liquidity pairing plan. Working code beats slides.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/studio">
@@ -40,7 +42,7 @@ export default function HomePage() {
           </Link>
           <Link href="/launch/clawpump">
             <Button size="lg" variant="secondary">
-              Launch ClawPump
+              CLAWRENA stock-pair plan
             </Button>
           </Link>
           <Link href="/monitor">
@@ -51,25 +53,31 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Featured live tokenized agent */}
+      {/* Primary: CLAWRENA */}
       <Card className="border-amber-500/30 bg-gradient-to-br from-amber-500/5 to-transparent">
         <CardHeader>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Star className="h-5 w-5 text-amber-400" />
-            <Badge variant="warn">Featured tokenized agent</Badge>
+            <Badge variant="warn">Primary token · CLAWRENA</Badge>
             <Badge variant="outline">{FEATURED_TOKENIZED_AGENT.pairNote}</Badge>
           </div>
           <CardTitle className="text-2xl">{FEATURED_TOKENIZED_AGENT.name}</CardTitle>
           <CardDescription>
-            Live on ClawPump / pump.fun. Mint{" "}
+            Launched on ClawPump / pump.fun. Mint{" "}
             <code className="text-zinc-300">
-              {shortenAddress(FEATURED_TOKENIZED_AGENT.tokenAddress, 6)}
+              {shortenAddress(CLAWRENA_MINT, 6)}
+            </code>
+            . Wallet{" "}
+            <code className="text-zinc-300">
+              {shortenAddress(FEATURED_TOKENIZED_AGENT.wallet, 4)}
             </code>
             . Agent id{" "}
-            <code className="text-zinc-300">{FEATURED_TOKENIZED_AGENT.id}</code>.
-            Use <strong className="text-zinc-200">CLAWRENAi</strong> (
-            {shortenAddress(PRIMARY_LAUNCH_AGENT_ID, 4)}) for a{" "}
-            <em>new</em> stock-paired launch — not this SOL-paired token.
+            <code className="text-zinc-300">{PRIMARY_LAUNCH_AGENT_ID}</code>.
+            ClawPump allows <strong className="text-zinc-200">one token per
+            agent</strong> — we do not call <code>/launch</code> for a second
+            mint. Stock track = create/monitor{" "}
+            <strong className="text-zinc-200">Meteora</strong> liquidity for
+            CLAWRENA quoted in a stock mint (TSLA/NVDA/…).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
@@ -83,10 +91,10 @@ export default function HomePage() {
             </Button>
           </a>
           <Link href="/agents">
-            <Button variant="outline">All agents</Button>
+            <Button variant="outline">Agents</Button>
           </Link>
           <Link href="/launch/clawpump">
-            <Button>New stock-pair launch (CLAWRENAi)</Button>
+            <Button>Meteora stock-pair plan</Button>
           </Link>
         </CardContent>
       </Card>
@@ -138,27 +146,33 @@ export default function HomePage() {
                 Track 2 · $5k pool
               </Badge>
             </div>
-            <CardTitle>Stocknized Agent on ClawPump</CardTitle>
+            <CardTitle>CLAWRENA stock-paired liquidity</CardTitle>
             <CardDescription>
-              Launch an agent token with a stock-paired liquidity pool via
-              ClawPump + Meteora. Primary launch agent:{" "}
-              {CLAWPUMP_AGENTS.CLAWRENAi.name} (no token yet). Featured live
-              token: {FEATURED_TOKENIZED_AGENT.name}.
+              Primary agent/token is{" "}
+              <strong className="text-zinc-200">CLAWRENA</strong> (already
+              minted). Stock track designs a{" "}
+              <strong className="text-zinc-200">Meteora</strong> pool:
+              CLAWRENA quoted in TSLA/NVDA/… — not a second ClawPump mint.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-zinc-400">
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                Launch agent id{" "}
+                Agent id{" "}
                 <code className="text-zinc-300">{PRIMARY_LAUNCH_AGENT_ID}</code>
               </li>
-              <li>pumpQuoteMint = TSLA/NVDA/AAPL from live pump-pairs</li>
-              <li>Creator fee 100–300 bps · confirm before paid launch</li>
-              <li>API key stays server-side only</li>
+              <li>
+                Mint{" "}
+                <code className="text-zinc-300">
+                  {shortenAddress(CLAWRENA_MINT, 6)}
+                </code>
+              </li>
+              <li>Stock quote picker → Meteora pool pairing plan</li>
+              <li>No /launch for a second mint on this agent</li>
             </ul>
             <Link href="/launch/clawpump">
               <Button variant="outline" className="mt-2">
-                Launch flow
+                Open pairing plan
               </Button>
             </Link>
           </CardContent>
@@ -184,8 +198,8 @@ export default function HomePage() {
           },
           {
             icon: Rocket,
-            title: "Dry-run default",
-            body: "ClawPump + DBC launch paths default to dry-run; explicit confirm for paid mainnet.",
+            title: "Honest constraints",
+            body: "One ClawPump mint per agent. CLAWRENA is live — stock track is Meteora pairing, not re-launch.",
           },
         ].map(({ icon: Icon, title, body }) => (
           <Card key={title}>

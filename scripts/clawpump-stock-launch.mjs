@@ -1,8 +1,16 @@
 #!/usr/bin/env node
 /**
- * ClawPump stock-paired pump.fun launch (self-funded) dry-run / gated execute.
- * Uses Partner API: agents, pump-pairs, launch/self-funded.
- * Never invents Meteora DBC-create endpoints — ClawPump = pumpQuoteMint stock pairs only.
+ * CLAWRENA status + stock-pair plan (Meteora).
+ *
+ * Purpose (renamed from "new ClawPump launch"):
+ *   - Fetch CLAWRENA agent status from Partner API
+ *   - List pump-pairs / stock quote mints
+ *   - Dry-run quote a CLAWRENA × stock Meteora pool design
+ *
+ * Honest constraints:
+ *   - ClawPump allows ONE token per agent
+ *   - CLAWRENA already has mint 7pkqvf… — we do NOT call POST /launch for a second mint
+ *   - No invented ClawPump DBC-create API
  */
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
@@ -11,7 +19,12 @@ import { fileURLToPath } from "url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_BASE = "https://clawpump.tech/api/v1";
 
-const DEFAULT_AGENT_ID = "ad3b3401-2a15-4cd0-bdf5-05dd7fb4dcfb"; // CLAWRENAi
+/** ONLY primary agent for this hackathon project */
+const DEFAULT_AGENT_ID = "c117ac54-5e58-45a7-bbc1-49947f63ae95"; // CLAWRENA
+const CLAWRENA_MINT = "7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene";
+const CLAWRENA_WALLET = "7mxJGKLmznGDx1pUMXxgQzfJxZfjRZdTDNK9q245C1e2";
+const CLAWRENA_TOKEN_URL =
+  "https://clawpump.tech/tokens/7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene";
 const DEFAULT_QUOTE_SYMBOL = "TSLA";
 const DEFAULT_QUOTE_MINT = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
 const DEFAULT_FEE_BPS = 200;
@@ -82,44 +95,6 @@ function pickPairs(data) {
   return [];
 }
 
-function extractCost(data) {
-  if (!data || typeof data !== "object") return null;
-  // GET /launch/self-funded shape: creationFeeSol, standardCostSol, payTo, quoteMint, …
-  if (
-    data.standardCostSol != null ||
-    data.creationFeeSol != null ||
-    data.payTo != null
-  ) {
-    return {
-      payTo: data.payTo ?? null,
-      quoteMint: data.quoteMint ?? null,
-      paymentMethod: data.paymentMethod ?? null,
-      creationFeeSol: data.creationFeeSol ?? null,
-      defaultDevBuySol: data.defaultDevBuySol ?? null,
-      standardCostSol: data.standardCostSol ?? null,
-      quoteValidForSeconds: data.quoteValidForSeconds ?? null,
-    };
-  }
-  const payment = data.payment || data.quote || data.cost || null;
-  if (payment && typeof payment === "object") {
-    return {
-      amountLamports: payment.amountLamports ?? payment.lamports ?? null,
-      amountSol: payment.amountSol ?? payment.sol ?? null,
-      payTo: payment.payTo ?? payment.recipient ?? null,
-      currency: payment.currency ?? "SOL",
-      rawKeys: Object.keys(payment),
-    };
-  }
-  if (data.amountLamports != null || data.costSol != null) {
-    return {
-      amountLamports: data.amountLamports ?? null,
-      amountSol: data.costSol ?? data.amountSol ?? null,
-      payTo: data.payTo ?? null,
-    };
-  }
-  return null;
-}
-
 async function main() {
   const { flags, opts } = parseArgs(process.argv.slice(2));
   const key = process.env.CLAWPUMP_API_KEY;
@@ -145,11 +120,10 @@ async function main() {
     flags.has("execute") &&
     flags.has("confirm") &&
     process.env.CLAWPUMP_EXECUTE === "1";
-  const mode = wantExecute ? "execute" : "dry-run";
 
   const steps = [];
 
-  // 1. GET agents/{id}
+  // 1. GET agents/{id} — CLAWRENA status
   const agentRes = await api(`/agents/${agentId}`, { key });
   steps.push({
     step: "GET /agents/{id}",
@@ -161,11 +135,19 @@ async function main() {
     (agentRes.data && !Array.isArray(agentRes.data) ? agentRes.data : null) ||
     {
       id: agentId,
-      name: "CLAWRENAi",
+      name: "CLAWRENA",
+      wallet: CLAWRENA_WALLET,
+      tokenAddress: CLAWRENA_MINT,
       note: "fallback local metadata",
     };
 
-  // 2. GET pump-pairs
+  const agentName = agent.name || agent.displayName || "CLAWRENA";
+  const wallet =
+    agent.walletAddress || agent.wallet || CLAWRENA_WALLET;
+  const tokenAddress = agent.tokenAddress || CLAWRENA_MINT;
+  const alreadyHasToken = Boolean(tokenAddress);
+
+  // 2. GET pump-pairs — stock quote inventory
   const pairsRes = await api(`/pump-pairs`, { key });
   steps.push({
     step: "GET /pump-pairs",
@@ -180,125 +162,71 @@ async function main() {
       return mint === quoteMint || sym === quoteSymbol.toUpperCase();
     }) || null;
 
-  // 3. GET launch/self-funded?quoteMint=
-  const costPath = `/launch/self-funded?quoteMint=${encodeURIComponent(quoteMint)}`;
-  const costRes = await api(costPath, { key });
-  steps.push({
-    step: "GET /launch/self-funded?quoteMint=",
-    status: costRes.status,
-    ok: costRes.ok,
-  });
-  const cost = extractCost(costRes.data) || {
-    note: "see upstream GET body",
-    upstreamStatus: costRes.status,
-  };
-
-  // 4. POST preflight to self-funded
-  const wallet =
-    agent.walletAddress ||
-    agent.wallet ||
-    "y3E4zpej4wLZrH5pBUbeLcYA1kV9vyemmbiqb3pcsf9";
-  const agentName = agent.name || agent.displayName || "CLAWRENAi";
-  const preflightBody = {
-    preflight: true,
-    agentId,
-    agentName,
-    name: `${agentName} ${quoteSymbol}`,
-    symbol: `CLAW${quoteSymbol}`.slice(0, 10),
-    description: `Stocklana dual-track stock-paired agent token quoted in ${quoteSymbol} xStock via ClawPump pump.fun (pumpQuoteMint). Dry-run / preflight only unless CLAWPUMP_EXECUTE=1 + --execute --confirm.`,
-    imageUrl: "https://clawpump.tech/favicon.ico",
-    walletAddress: wallet,
-    quoteMint,
-    pumpQuoteMint: quoteMint,
-    pumpCreatorFeeBps: feeBps,
-  };
-
-  let preflightRes = { ok: false, status: 0, data: null };
-  if (mode === "dry-run") {
-    preflightRes = await api(`/launch/self-funded`, {
-      method: "POST",
-      body: preflightBody,
-      key,
-    });
-    steps.push({
-      step: "POST /launch/self-funded (preflight:true)",
-      status: preflightRes.status,
-      ok: preflightRes.ok,
-      mode: "preflight",
-    });
-  } else {
-    // Gated execute: still start with preflight; full paid retry requires payment proof.
-    preflightRes = await api(`/launch/self-funded`, {
-      method: "POST",
-      body: preflightBody,
-      key,
-    });
-    steps.push({
-      step: "POST /launch/self-funded (preflight:true) before execute",
-      status: preflightRes.status,
-      ok: preflightRes.ok,
-      mode: "execute-gated",
-      note: "Execute path requires human payment + txSignature/preflightToken; script does not auto-pay.",
-    });
-  }
-
-  const summary = {
-    ok: steps.every((s) => s.ok || s.status === 402 || s.status === 200),
-    mode,
-    executeGates: {
-      CLAWPUMP_EXECUTE: process.env.CLAWPUMP_EXECUTE === "1",
-      flagExecute: flags.has("execute"),
-      flagConfirm: flags.has("confirm"),
-      wouldExecute: wantExecute,
-    },
+  // 3. Dry-run Meteora pairing plan (no ClawPump /launch — agent already has mint)
+  const meteoraPlan = {
+    purpose: "CLAWRENA status + stock-pair plan",
+    mode: wantExecute
+      ? "execute-gated-but-launch-skipped"
+      : "dry-run",
     agent: {
       id: agent.id || agentId,
       name: agentName,
       wallet,
       status: agent.status || null,
-      tokenAddress: agent.tokenAddress ?? null,
+      tokenAddress,
+      tokenUrl: CLAWRENA_TOKEN_URL,
+    },
+    clawpumpConstraint: {
+      oneTokenPerAgent: true,
+      alreadyHasToken,
+      willCallLaunch: false,
+      reason:
+        "CLAWRENA already has a mint. Do not POST /launch for a second mint on this agent.",
     },
     quote: {
       symbol: quoteSymbol,
       mint: quoteMint,
-      feeBps,
+      feeBpsHint: feeBps,
       matchedPair: matched
         ? {
             symbol: matched.symbol || matched.ticker,
-            mint: matched.mint || matched.address || matched.quoteMint || matched.assetMint,
+            mint:
+              matched.mint ||
+              matched.address ||
+              matched.quoteMint ||
+              matched.assetMint,
             name: matched.name,
           }
         : null,
       pumpPairsCount: pairs.length,
     },
-    cost,
-    steps,
-    preflight: {
-      status: preflightRes.status,
-      // Avoid dumping huge/sensitive payment tokens in full — summarize keys
-      keys:
-        preflightRes.data && typeof preflightRes.data === "object"
-          ? Object.keys(preflightRes.data)
-          : [],
-      hasPayment: Boolean(preflightRes.data?.payment),
-      hasRetryWith: Boolean(preflightRes.data?.retryWith),
-      message:
-        preflightRes.data?.message ||
-        preflightRes.data?.error ||
-        (preflightRes.ok ? "preflight ok" : "see status"),
+    meteoraPoolDesign: {
+      base: { symbol: "CLAWRENA", mint: tokenAddress },
+      quote: { symbol: quoteSymbol, mint: quoteMint },
+      intendedPair: `CLAWRENA/${quoteSymbol}`,
+      venue: "Meteora (use Studio equity presets / DAMM — not ClawPump DBC-create)",
+      nextSteps: [
+        "Verify Token Badge on stock quote mint",
+        "Size migration ~$750+ USD in quote",
+        "Use configs/equity-*.dbc.json + /studio",
+        "Do not invent ClawPump DBC-create endpoints",
+      ],
     },
+    steps,
     honesty:
-      "ClawPump launches stock-paired pump.fun tokens via pumpQuoteMint. Meteora DBC create is SDK/scripts — not ClawPump.",
+      "This script monitors CLAWRENA and dry-runs a Meteora stock-pair plan. It does not launch a new ClawPump token.",
   };
 
-  // Soft-ok: dry-run succeeds if agent+pairs fetched and preflight returned (even 402 payment-required)
-  const criticalOk =
-    agentRes.ok &&
-    pairsRes.ok &&
-    (preflightRes.ok ||
-      preflightRes.status === 402 ||
-      preflightRes.status === 200);
-  summary.ok = Boolean(criticalOk);
+  if (wantExecute) {
+    meteoraPlan.executeNote =
+      "CLAWPUMP_EXECUTE + --execute --confirm set, but /launch is intentionally skipped because CLAWRENA already has a mint.";
+  }
+
+  const criticalOk = agentRes.ok && pairsRes.ok;
+  const summary = {
+    ok: Boolean(criticalOk),
+    ...meteoraPlan,
+  };
 
   console.log(JSON.stringify(summary, null, 2));
   process.exit(summary.ok ? 0 : 1);

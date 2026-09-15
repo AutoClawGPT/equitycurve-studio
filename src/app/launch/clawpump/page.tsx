@@ -11,169 +11,157 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import {
-  FEE_BPS_DEFAULT,
-  FEE_BPS_MAX,
-  FEE_BPS_MIN,
+  CLAWRENA_MINT,
   FEATURED_TOKENIZED_AGENT,
   PRIMARY_LAUNCH_AGENT_ID,
   STOCK_QUOTES,
 } from "@/lib/constants";
 import { shortenAddress } from "@/lib/utils";
-import type { ClawPumpAgent, PumpPair } from "@/lib/clawpump";
-
-type AgentRow = ClawPumpAgent & { source?: string };
+import type { PumpPair } from "@/lib/clawpump";
+import { ExternalLink } from "lucide-react";
 
 export default function ClawPumpLaunchPage() {
-  const [agents, setAgents] = useState<AgentRow[]>([]);
   const [pairs, setPairs] = useState<PumpPair[]>([]);
-  const [agentId, setAgentId] = useState<string>(PRIMARY_LAUNCH_AGENT_ID);
   const [quoteMint, setQuoteMint] = useState<string>(STOCK_QUOTES.TSLA.mint);
-  const [feeBps, setFeeBps] = useState(FEE_BPS_DEFAULT);
-  const [confirm, setConfirm] = useState(false);
-  const [dryRun, setDryRun] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<unknown>(null);
-  const [error, setError] = useState<string | null>(null);
   const [meta, setMeta] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       try {
-        const [aRes, pRes] = await Promise.all([
-          fetch("/api/clawpump/agents"),
-          fetch("/api/clawpump/pump-pairs"),
-        ]);
-        const aJson = await aRes.json();
+        const pRes = await fetch("/api/clawpump/pump-pairs");
         const pJson = await pRes.json();
-        const agentList: AgentRow[] = aJson.agents || aJson.data || [];
-        setAgents(agentList);
-        setMeta(
-          [
-            aJson.fallback ? "agents: fallback" : "agents: live",
-            pJson.fallback ? "pairs: fallback" : "pairs: live",
-          ].join(" · ")
-        );
+        setMeta(pJson.fallback ? "pairs: fallback" : "pairs: live");
         const pairList: PumpPair[] = pJson.pairs || pJson.data || [];
         setPairs(pairList.length ? pairList : Object.values(STOCK_QUOTES));
-        if (agentList.length && !agentList.find((a) => a.id === agentId)) {
-          const preferred =
-            agentList.find((a) => a.id === PRIMARY_LAUNCH_AGENT_ID) ||
-            agentList[0];
-          if (preferred?.id) setAgentId(preferred.id);
-        }
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
+        setPairs(Object.values(STOCK_QUOTES));
       }
     }
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const payload = useMemo(
+  const selectedQuote = useMemo(() => {
+    const fromStock = Object.values(STOCK_QUOTES).find(
+      (q) => q.mint === quoteMint
+    );
+    if (fromStock) return fromStock;
+    const fromPairs = pairs.find(
+      (p) => String(p.mint || p.address || "") === quoteMint
+    );
+    return {
+      symbol: String(fromPairs?.symbol || "STOCK"),
+      mint: quoteMint,
+      decimals: Number(fromPairs?.decimals ?? 8),
+      name: String(fromPairs?.name || "Stock quote"),
+    };
+  }, [quoteMint, pairs]);
+
+  const pairingPlan = useMemo(
     () => ({
-      agentId,
-      pumpQuoteMint: quoteMint,
-      pumpCreatorFeeBps: feeBps,
-      confirm: !dryRun && confirm,
-      dryRun,
+      purpose: "CLAWRENA × stock Meteora liquidity plan (not a new ClawPump mint)",
+      agent: {
+        id: PRIMARY_LAUNCH_AGENT_ID,
+        name: FEATURED_TOKENIZED_AGENT.name,
+        wallet: FEATURED_TOKENIZED_AGENT.wallet,
+        clawpumpTokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+      },
+      base: {
+        symbol: "CLAWRENA",
+        mint: CLAWRENA_MINT,
+        note: "Already launched on ClawPump / pump.fun (CLAWRENA/SOL). One token per agent — do not POST /launch for a second mint.",
+      },
+      quote: {
+        symbol: selectedQuote.symbol,
+        mint: selectedQuote.mint,
+        decimals: selectedQuote.decimals,
+        name: selectedQuote.name,
+      },
+      meteora: {
+        intendedPair: `CLAWRENA/${selectedQuote.symbol}`,
+        venue: "Meteora (DAMM / DBC-aware design — see /studio and configs/)",
+        nextSteps: [
+          "Use Studio equity presets with this stock quote mint",
+          "Verify Token Badge on the stock quote mint",
+          "Size migration ~$750+ USD in quote",
+          "Do not invent ClawPump DBC-create API calls",
+        ],
+      },
+      clawpumpConstraint:
+        "ClawPump allows one token per agent. CLAWRENA already has a mint — paid new launch is disabled for this agent.",
     }),
-    [agentId, quoteMint, feeBps, confirm, dryRun]
+    [selectedQuote]
   );
-
-  const selectedAgent = agents.find((a) => a.id === agentId);
-
-  async function onLaunch() {
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    try {
-      if (!dryRun && !confirm) {
-        throw new Error("Set confirm checkbox for paid launch (confirm: true).");
-      }
-      const res = await fetch("/api/clawpump/launch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...payload,
-          confirm: !dryRun && confirm,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || json.message || `HTTP ${res.status}`);
-      }
-      setResult(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return (
     <div className="space-y-6">
       <div>
         <Badge className="mb-2 bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
-          ClawPump stock-paired launch
+          CLAWRENA · Meteora stock-pair plan
         </Badge>
-        <h1 className="text-3xl font-bold text-zinc-50">Launch · ClawPump</h1>
+        <h1 className="text-3xl font-bold text-zinc-50">
+          CLAWRENA stock pairing
+        </h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-          Default agent <strong className="text-zinc-200">CLAWRENAi</strong> for
-          a <em>new</em> stock-paired token. Featured live tokenized agent{" "}
-          <Link href="/agents" className="text-amber-400 hover:underline">
-            {FEATURED_TOKENIZED_AGENT.name}
-          </Link>{" "}
-          already has mint{" "}
-          <code className="text-zinc-300">
-            {shortenAddress(FEATURED_TOKENIZED_AGENT.tokenAddress)}
-          </code>{" "}
-          (SOL pair) — do not re-launch it here.
+          Primary token is{" "}
+          <strong className="text-zinc-200">CLAWRENA</strong> — already live on
+          ClawPump. Pick a stock quote mint to design a{" "}
+          <strong className="text-zinc-200">Meteora</strong> CLAWRENA/stock
+          liquidity plan. We do <em>not</em> call ClawPump{" "}
+          <code>/launch</code> for a second mint on this agent.
         </p>
         {meta && <p className="mt-2 text-xs text-zinc-600">{meta}</p>}
       </div>
 
       <Alert variant="info">
-        Dry-run is on by default. Paid mainnet launch requires unchecking dry-run
-        and checking <strong>confirm: true</strong>. API key never leaves the
-        server.
+        ClawPump = one token per agent. CLAWRENA mint{" "}
+        <code className="text-zinc-200">{shortenAddress(CLAWRENA_MINT, 6)}</code>{" "}
+        already exists (pump.fun CLAWRENA/SOL). Paid new launch is hidden for
+        agents that already have tokens.
       </Alert>
+
+      <Card className="border-amber-500/30">
+        <CardHeader>
+          <CardTitle>CLAWRENA (launched)</CardTitle>
+          <CardDescription>
+            Agent {PRIMARY_LAUNCH_AGENT_ID}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-zinc-400">
+          <p className="font-mono text-xs text-zinc-300 break-all">
+            Mint: {CLAWRENA_MINT}
+          </p>
+          <p className="font-mono text-xs text-zinc-300 break-all">
+            Wallet: {FEATURED_TOKENIZED_AGENT.wallet}
+          </p>
+          <a
+            href={FEATURED_TOKENIZED_AGENT.tokenUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Button variant="secondary" size="sm">
+              ClawPump token page <ExternalLink className="h-3.5 w-3.5" />
+            </Button>
+          </a>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Launch parameters</CardTitle>
-            <CardDescription>Fee bps {FEE_BPS_MIN}–{FEE_BPS_MAX}</CardDescription>
+            <CardTitle>Stock quote for Meteora pool</CardTitle>
+            <CardDescription>
+              CLAWRENA quoted in a stock mint (TSLA / NVDA / …)
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Agent</Label>
-              <Select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-                {agents.length === 0 && (
-                  <option value={PRIMARY_LAUNCH_AGENT_ID}>CLAWRENAi (default)</option>
-                )}
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name || a.displayName || a.id}
-                    {a.tokenAddress ? " · has token" : " · no token"}
-                    {a.id === PRIMARY_LAUNCH_AGENT_ID ? " · recommended" : ""}
-                  </option>
-                ))}
-              </Select>
-              {selectedAgent?.tokenAddress && (
-                <p className="text-xs text-amber-400">
-                  This agent already has token {shortenAddress(String(selectedAgent.tokenAddress))}.
-                  Prefer CLAWRENAi for a new stock-pair launch.
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Stock quote (pumpQuoteMint)</Label>
+              <Label>Stock quote mint</Label>
               <Select
                 value={quoteMint}
                 onChange={(e) => setQuoteMint(e.target.value)}
@@ -190,74 +178,38 @@ export default function ClawPumpLaunchPage() {
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Creator fee (bps)</Label>
-              <Input
-                type="number"
-                min={FEE_BPS_MIN}
-                max={FEE_BPS_MAX}
-                value={feeBps}
-                onChange={(e) => setFeeBps(Number(e.target.value))}
-              />
+            <Alert variant="warn">
+              Paid ClawPump new-token launch is disabled here for CLAWRENA
+              (already has a mint). Use{" "}
+              <Link href="/studio" className="text-emerald-400 hover:underline">
+                /studio
+              </Link>{" "}
+              for equity DBC configs with this quote.
+            </Alert>
+
+            <div className="flex flex-wrap gap-2">
+              <Link href="/studio">
+                <Button>Open Studio with equity presets</Button>
+              </Link>
+              <Link href="/agents">
+                <Button variant="outline">Agents</Button>
+              </Link>
             </div>
-
-            <div className="flex items-center gap-2">
-              <input
-                id="dry"
-                type="checkbox"
-                checked={dryRun}
-                onChange={(e) => {
-                  setDryRun(e.target.checked);
-                  if (e.target.checked) setConfirm(false);
-                }}
-                className="h-4 w-4 accent-emerald-500"
-              />
-              <Label htmlFor="dry" className="normal-case tracking-normal">
-                Dry-run (no paid launch)
-              </Label>
-            </div>
-
-            {!dryRun && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3">
-                <input
-                  id="confirm"
-                  type="checkbox"
-                  checked={confirm}
-                  onChange={(e) => setConfirm(e.target.checked)}
-                  className="mt-1 h-4 w-4 accent-rose-500"
-                />
-                <Label htmlFor="confirm" className="normal-case tracking-normal text-rose-200">
-                  I confirm a paid mainnet ClawPump launch (sends confirm: true to the
-                  server proxy).
-                </Label>
-              </div>
-            )}
-
-            <Button
-              onClick={onLaunch}
-              disabled={loading || (!dryRun && !confirm)}
-              variant={!dryRun ? "danger" : "default"}
-            >
-              {loading ? "Working…" : dryRun ? "Preview / dry-run" : "Launch (paid)"}
-            </Button>
+            {error && <Alert variant="danger">{error}</Alert>}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Payload preview</CardTitle>
-            <CardDescription>POST /api/clawpump/launch</CardDescription>
+            <CardTitle>Pairing plan preview</CardTitle>
+            <CardDescription>
+              Dry-run design JSON — no invented ClawPump DBC-create API
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <pre className="overflow-auto rounded-xl border border-zinc-800 bg-black/50 p-4 text-[11px] text-cyan-300/90">
-              {JSON.stringify(payload, null, 2)}
+              {JSON.stringify(pairingPlan, null, 2)}
             </pre>
-            {error && <Alert variant="danger">{error}</Alert>}
-            {result != null && (
-              <pre className="max-h-80 overflow-auto rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-[11px] text-emerald-200">
-                {JSON.stringify(result, null, 2)}
-              </pre>
-            )}
           </CardContent>
         </Card>
       </div>

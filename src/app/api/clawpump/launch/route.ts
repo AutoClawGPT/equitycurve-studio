@@ -3,7 +3,13 @@ import {
   clawpumpFetch,
   ClawPumpError,
 } from "@/lib/clawpump";
-import { FEE_BPS_MAX, FEE_BPS_MIN } from "@/lib/constants";
+import {
+  CLAWRENA_MINT,
+  FEE_BPS_MAX,
+  FEE_BPS_MIN,
+  FEATURED_TOKENIZED_AGENT,
+  PRIMARY_LAUNCH_AGENT_ID,
+} from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +25,7 @@ type LaunchBody = {
 /**
  * Proxies to https://clawpump.tech/api/v1/launch using CLAWPUMP_API_KEY only.
  * Never exposes the key to the client. Requires explicit confirm: true for paid launch.
+ * Refuses paid launch for CLAWRENA (already has a mint — one token per agent).
  */
 export async function POST(req: Request) {
   let body: LaunchBody;
@@ -58,6 +65,7 @@ export async function POST(req: Request) {
     );
   }
 
+  const isClawrena = agentId === PRIMARY_LAUNCH_AGENT_ID;
   const payload = {
     agentId,
     pumpQuoteMint,
@@ -69,13 +77,35 @@ export async function POST(req: Request) {
   if (dryRun || confirm !== true) {
     return NextResponse.json({
       dryRun: true,
-      message:
-        confirm === true
+      message: isClawrena
+        ? "CLAWRENA already has a mint — dry-run only. Use /launch/clawpump Meteora stock-pair plan; do not POST a second ClawPump mint."
+        : confirm === true
           ? "dryRun=true took precedence; paid launch not sent"
           : "Preflight only — set confirm: true (and dryRun: false) for paid launch",
       wouldPost: payload,
+      clawrena: isClawrena
+        ? {
+            mint: CLAWRENA_MINT,
+            tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+            alreadyLaunched: true,
+          }
+        : undefined,
       keyConfigured: Boolean(process.env.CLAWPUMP_API_KEY),
     });
+  }
+
+  // Hard refuse paid re-launch for CLAWRENA
+  if (isClawrena) {
+    return NextResponse.json(
+      {
+        error:
+          "CLAWRENA already has a ClawPump mint (one token per agent). Paid /launch refused. Use the Meteora CLAWRENA×stock pairing plan instead.",
+        mint: CLAWRENA_MINT,
+        tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+        agentId: PRIMARY_LAUNCH_AGENT_ID,
+      },
+      { status: 409 }
+    );
   }
 
   if (!process.env.CLAWPUMP_API_KEY) {
