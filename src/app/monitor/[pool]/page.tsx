@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,38 @@ import {
   MIGRATION_USD_HINT,
   resolveFeaturedDbcPool,
 } from "@/lib/constants";
+
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ pool: string }>;
+}): Promise<Metadata> {
+  const { pool } = await params;
+  const isHween = pool === HWEEN_DBC_POOL || pool === resolveFeaturedDbcPool();
+  const title = isHween
+    ? "HWEEN / SOL — Live Meteora DBC monitor"
+    : `DBC pool ${pool.slice(0, 8)}…`;
+  const description = isHween
+    ? "Live on-chain monitor for Halloween Ai Agents (HWEEN) Meteora DBC pool paired with SOL."
+    : `Meteora DBC pool monitor for ${pool}`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} | EquityCurve Studio`,
+      description,
+      url: `https://equitycurve-studio-beige.vercel.app/monitor/${pool}`,
+      images: [{ url: "/og.png", width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/twitter-card.png"],
+    },
+  };
+}
 
 export default async function MonitorPoolPage({
   params,

@@ -15,10 +15,41 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://equitycurve-studio-beige.vercel.app";
+
 export const metadata: Metadata = {
-  title: "EquityCurve Studio | Stocklana Dual-Track",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "EquityCurve Studio | HWEEN on Meteora DBC",
+    template: "%s | EquityCurve Studio",
+  },
   description:
-    "Issuer + agent console for equity-tuned Meteora DBC pools quoted in tokenized stocks, with ClawPump stock-paired agent launches.",
+    "Live HWEEN ClawPump agent on Meteora DBC (HWEEN/SOL), plus equity-tuned DBC presets for Stocklana. Working mainnet code.",
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "EquityCurve Studio",
+    title: "EquityCurve Studio — HWEEN on Meteora DBC",
+    description:
+      "Live ClawPump agent token with Meteora Dynamic Bonding Curve. Monitor HWEEN/SOL and equity DBC presets for Stocklana.",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "EquityCurve Studio — HWEEN on Meteora DBC",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "EquityCurve Studio — HWEEN on Meteora DBC",
+    description:
+      "Live ClawPump + Meteora DBC. Featured HWEEN/SOL pool for Stocklana.",
+    images: ["/twitter-card.png"],
+  },
 };
 
 export default function RootLayout({
