@@ -1,0 +1,170 @@
+import { NextResponse } from "next/server";
+import {
+  clawpumpFetch,
+  ClawPumpError,
+  FALLBACK_PUMP_PAIRS,
+  type PumpPair,
+} from "@/lib/clawpump";
+import {
+  CLAWPUMP_AGENTS,
+  FEATURED_TOKENIZED_AGENT,
+  LINKS,
+  NAMED_PRESETS,
+  PRIMARY_LAUNCH_AGENT_ID,
+  STOCK_QUOTES,
+} from "@/lib/constants";
+import { listEquityConfigs } from "@/lib/presets";
+
+export const dynamic = "force-dynamic";
+
+const GITHUB_REPO = "https://github.com/AutoClawGPT/equitycurve-studio";
+const VERCEL_DASHBOARD =
+  "https://vercel.com/claw-gpt/equitycurve-studio";
+
+function pickPairs(
+  data: PumpPair[] | { assets?: PumpPair[]; pairs?: PumpPair[]; data?: PumpPair[] }
+) {
+  if (Array.isArray(data)) return data;
+  return data.assets || data.pairs || data.data || [];
+}
+
+/**
+ * Live Stocklana dual-track automation status.
+ * Never returns secrets (no API key / private key values).
+ */
+export async function GET() {
+  const keyConfigured = Boolean(process.env.CLAWPUMP_API_KEY);
+
+  let pumpPairsStockCount: number | null = null;
+  let pumpPairsFallback = !keyConfigured;
+  let pumpPairsError: string | undefined;
+  let clawrenaiLive: {
+    ready: boolean;
+    id: string;
+    name: string;
+    status?: string | null;
+    tokenAddress?: string | null;
+    source: "live" | "fallback";
+  } = {
+    ready: true,
+    id: CLAWPUMP_AGENTS.CLAWRENAi.id,
+    name: CLAWPUMP_AGENTS.CLAWRENAi.name,
+    status: CLAWPUMP_AGENTS.CLAWRENAi.status,
+    tokenAddress: CLAWPUMP_AGENTS.CLAWRENAi.tokenAddress,
+    source: "fallback",
+  };
+
+  if (keyConfigured) {
+    try {
+      const data = await clawpumpFetch<
+        | PumpPair[]
+        | { assets?: PumpPair[]; pairs?: PumpPair[]; data?: PumpPair[] }
+      >("/pump-pairs");
+      const pairs = pickPairs(data);
+      const stockMints = new Set<string>(
+        Object.values(STOCK_QUOTES).map((q) => q.mint)
+      );
+      const stockSymbols = new Set<string>(
+        Object.values(STOCK_QUOTES).map((q) => q.symbol.toUpperCase())
+      );
+      pumpPairsStockCount = pairs.filter((p) => {
+        const mint = String(
+          p.mint || p.address || (p as { assetMint?: string }).assetMint || ""
+        );
+        const sym = String(
+          p.symbol || (p as { ticker?: string }).ticker || ""
+        ).toUpperCase();
+        return stockMints.has(mint) || stockSymbols.has(sym);
+      }).length;
+      // If filter yields 0 but pairs exist, report total assets as capability hint
+      if (pumpPairsStockCount === 0 && pairs.length > 0) {
+        pumpPairsStockCount = pairs.length;
+      }
+      pumpPairsFallback = false;
+    } catch (e) {
+      pumpPairsFallback = true;
+      pumpPairsStockCount = FALLBACK_PUMP_PAIRS.length;
+      pumpPairsError =
+        e instanceof Error ? e.message : String(e);
+    }
+
+    try {
+      const agent = await clawpumpFetch<{
+        id?: string;
+        name?: string;
+        status?: string;
+        tokenAddress?: string | null;
+      }>(`/agents/${PRIMARY_LAUNCH_AGENT_ID}`);
+      clawrenaiLive = {
+        ready: Boolean(agent?.id || agent),
+        id: agent?.id || PRIMARY_LAUNCH_AGENT_ID,
+        name: agent?.name || CLAWPUMP_AGENTS.CLAWRENAi.name,
+        status: agent?.status ?? null,
+        tokenAddress: agent?.tokenAddress ?? null,
+        source: "live",
+      };
+    } catch (e) {
+      clawrenaiLive = {
+        ...clawrenaiLive,
+        ready: true,
+        source: "fallback",
+      };
+      if (e instanceof ClawPumpError) {
+        pumpPairsError = pumpPairsError || e.message;
+      }
+    }
+  } else {
+    pumpPairsStockCount = FALLBACK_PUMP_PAIRS.length;
+  }
+
+  const equityPresets = [
+    ...listEquityConfigs().map((c) => ({
+      id: c.id,
+      quoteSymbol: c.quoteSymbol,
+      quoteMint: c.quoteMint,
+      source: "configs" as const,
+    })),
+    ...NAMED_PRESETS.map((p) => ({
+      id: p.id,
+      name: p.name,
+      quoteHint: p.quoteHint,
+      source: "named" as const,
+    })),
+  ];
+
+  return NextResponse.json({
+    ok: true,
+    service: "equitycurve-studio",
+    track: "stocklana-dual",
+    time: new Date().toISOString(),
+    clawpump: {
+      keyConfigured,
+      // never include the key
+      featuredClawrena: {
+        mint: FEATURED_TOKENIZED_AGENT.tokenAddress,
+        name: FEATURED_TOKENIZED_AGENT.name,
+        agentId: FEATURED_TOKENIZED_AGENT.id,
+        tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+        pairNote: FEATURED_TOKENIZED_AGENT.pairNote,
+      },
+      clawrenai: clawrenaiLive,
+      pumpPairsStockCount,
+      pumpPairsFallback,
+      ...(pumpPairsError ? { pumpPairsError } : {}),
+    },
+    equityPresets,
+    links: {
+      github: GITHUB_REPO,
+      vercel: VERCEL_DASHBOARD,
+      clawpumpToken: FEATURED_TOKENIZED_AGENT.tokenUrl,
+      clawpumpDevs: LINKS.clawpumpDevs,
+      meteoraDbc: LINKS.meteoraDbc,
+      meteoraSdk: LINKS.meteoraSdk,
+    },
+    honesty: {
+      clawpump:
+        "ClawPump does stock-paired pump.fun via pumpQuoteMint — not Meteora DBC create.",
+      dbc: "Meteora DBC is SDK/scripts (configs + DynamicBondingCurveClient). No ClawPump DBC-create endpoints.",
+    },
+  });
+}

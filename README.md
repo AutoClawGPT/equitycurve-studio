@@ -48,9 +48,12 @@ pnpm dev
 | Variable | Where | Purpose |
 | --- | --- | --- |
 | `CLAWPUMP_API_KEY` | server only | Bearer for `https://clawpump.tech/api/v1/*` |
+| `CLAWPUMP_EXECUTE` | scripts | `1` only with `--execute --confirm` for gated ClawPump path |
 | `NEXT_PUBLIC_SOLANA_RPC` | client | Wallet / reads |
 | `SOLANA_RPC` | server | Optional server RPC |
 | `NEXT_PUBLIC_CLUSTER` | client | `mainnet-beta` default |
+| `SOLANA_PRIVATE_KEY` | scripts (optional) | Signing availability log only; dry-run default |
+| `DBC_EXECUTE` | scripts | Intent flag; `dbc-equity-dry-run` still refuses mainnet txs |
 
 **Never commit secrets.** `.env.example` has empty placeholders only.
 
@@ -62,7 +65,34 @@ pnpm build            # production build
 pnpm start            # start production server
 pnpm lint             # eslint
 pnpm configs:validate # validate equity-*.dbc.json shape
+pnpm pipeline         # full Stocklana dual-track dry-run automation
+pnpm pipeline:clawpump # ClawPump self-funded stock-pair dry-run
+pnpm pipeline:dbc     # Meteora DBC equity config + SDK dry-run
 ```
+
+## Automated Pipeline
+
+Honest **ClawPump vs DBC** split:
+
+| Track | What the pipeline does | What it does *not* do |
+| --- | --- | --- |
+| **ClawPump** | `scripts/clawpump-stock-launch.mjs` — `GET agents/{id}`, `GET pump-pairs`, `GET/POST launch/self-funded` with `pumpQuoteMint` (default TSLA) + fee bps | Does **not** create Meteora DBC configs/pools. No invented ClawPump DBC-create endpoints. |
+| **Meteora DBC** | `scripts/dbc-equity-dry-run.mjs` — validate `configs/equity-*.dbc.json`, construct `DynamicBondingCurveClient` against RPC | Does **not** send mainnet txs (no private key required). Stock quotes need Token Badge + ~$750 migration hint. |
+
+Run the full dry-run chain (validate → ClawPump → DBC) and write a report:
+
+```bash
+# requires CLAWPUMP_API_KEY in .env.local
+pnpm pipeline
+# → artifacts/stocklana-pipeline-report.json
+```
+
+Execute gates (paid / signing) stay off unless you deliberately set them:
+
+- ClawPump paid path: `CLAWPUMP_EXECUTE=1` **and** `--execute --confirm` (script still does not auto-pay; preflight only by default)
+- DBC: `DBC_EXECUTE=1` + optional `SOLANA_PRIVATE_KEY` only logs that signing would be available — dry-run script still refuses mainnet txs
+
+Live status (no secrets): `GET /api/pipeline/stocklana`
 
 ## Routes
 
@@ -82,6 +112,7 @@ pnpm configs:validate # validate equity-*.dbc.json shape
 - `GET /api/clawpump/pump-pairs`
 - `POST /api/clawpump/launch` — proxies to ClawPump; requires `confirm: true` for paid; key never sent to browser
 - `GET /api/health`
+- `GET /api/pipeline/stocklana` — dual-track automation status (no secrets)
 
 ## ClawPump stock-pair launch
 

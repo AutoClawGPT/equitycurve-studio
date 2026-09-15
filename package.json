@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "configs:validate": "node scripts/validate-configs.mjs"
+    "configs:validate": "node scripts/validate-configs.mjs",
+    "pipeline": "node scripts/automate-stocklana.mjs",
+    "pipeline:clawpump": "node scripts/clawpump-stock-launch.mjs",
+    "pipeline:dbc": "node scripts/dbc-equity-dry-run.mjs"
   },
   "dependencies": {
     "@meteora-ag/dynamic-bonding-curve-sdk": "^1.5.12",
