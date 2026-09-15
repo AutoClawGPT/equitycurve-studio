@@ -1,0 +1,65 @@
+{
+  "$schemaComment": "Equity-tuned DBC preset quoted in AAPL xStock. Not for mainnet submit until feeClaimer/leftoverReceiver/creator filled and tokenBadge verified.",
+  "quoteMint": "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
+  "quoteSymbol": "AAPL",
+  "designRationale": {
+    "vsMeme": "Memecoins use steep early curves and sniper-friendly short discovery. Equity-like assets need slower price discovery, decaying anti-snipe fees (scheduler not rate limiter), and graduation sized to real USD liquidity in the stock quote (~750 USD+).",
+    "curve": "Two-segment / mid-price style discovery: lower initial impact, longer path to migration market cap.",
+    "fees": "Linear fee scheduler from high launch fee to steady-state; dynamicFeeEnabled true; collect fees in quote (stock).",
+    "migration": "DAMM v2 only; >=10% LP permanently locked."
+  },
+  "dbcConfig": {
+    "buildCurveMode": 2,
+    "initialMarketCap": 5000,
+    "migrationMarketCap": 75000,
+    "percentageSupplyOnMigration": 20,
+    "token": {
+      "totalTokenSupply": 1000000000,
+      "tokenBaseDecimal": 6,
+      "tokenQuoteDecimal": 8,
+      "tokenType": 0,
+      "tokenAuthorityOption": 1,
+      "leftover": 0
+    },
+    "fee": {
+      "baseFeeParams": {
+        "baseFeeMode": 0,
+        "feeSchedulerParam": {
+          "startingFeeBps": 500,
+          "endingFeeBps": 50,
+          "numberOfPeriod": 24,
+          "totalDuration": 86400
+        }
+      },
+      "dynamicFeeEnabled": true,
+      "collectFeeMode": 0,
+      "creatorTradingFeePercentage": 50,
+      "poolCreationFee": 0,
+      "enableFirstSwapWithMinFee": false
+    },
+    "migration": {
+      "migrationOption": 1,
+      "migrationFeeOption": 2,
+      "migrationFee": {
+        "feePercentage": 0,
+        "creatorFeePercentage": 0
+      }
+    },
+    "liquidityDistribution": {
+      "partnerLiquidityPercentage": 40,
+      "creatorLiquidityPercentage": 40,
+      "partnerPermanentLockedLiquidityPercentage": 10,
+      "creatorPermanentLockedLiquidityPercentage": 10
+    },
+    "lockedVesting": {
+      "totalLockedVestingAmount": 0,
+      "numberOfVestingPeriod": 0,
+      "cliffUnlockAmount": 0,
+      "totalVestingDuration": 0,
+      "cliffDurationFromMigrationTime": 0
+    },
+    "activationType": 1,
+    "requiresTokenBadge": true,
+    "migrationQuoteThresholdUsdHint": 750
+  }
+}
