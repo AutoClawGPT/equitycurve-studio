@@ -9,9 +9,10 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  CLAWRENA_MINT,
   DBC_PROGRAM_ID,
+  FEATURED_DBC_POOL,
   FEATURED_TOKENIZED_AGENT,
+  HWEEN_MINT,
   MIGRATION_USD_HINT,
   PRIMARY_LAUNCH_AGENT_ID,
   STOCK_QUOTES,
@@ -29,12 +30,10 @@ export default function HomePage() {
         </h1>
         <p className="max-w-2xl text-lg text-zinc-400">
           Issuer + agent console built around{" "}
-          <span className="text-amber-400">CLAWRENA</span> — the launched
-          ClawPump token — plus{" "}
+          <span className="text-amber-400">HWEEN</span> — the featured live
+          Meteora DBC agent/token — plus{" "}
           <span className="text-emerald-400">equity-like Meteora DBC</span>{" "}
-          pools and a{" "}
-          <span className="text-cyan-400">CLAWRENA × stock (Meteora)</span>{" "}
-          liquidity pairing plan. Working code beats slides.
+          presets. Working code beats slides.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/studio">
@@ -42,30 +41,33 @@ export default function HomePage() {
           </Link>
           <Link href="/launch/clawpump">
             <Button size="lg" variant="secondary">
-              CLAWRENA stock-pair plan
+              HWEEN live agent
             </Button>
           </Link>
-          <Link href="/monitor">
+          <Link href={`/monitor/${FEATURED_DBC_POOL}`}>
             <Button size="lg" variant="outline">
-              Monitor pools
+              Monitor HWEEN/SOL
             </Button>
           </Link>
         </div>
       </section>
 
-      {/* Primary: CLAWRENA */}
+      {/* Primary: HWEEN */}
       <Card className="border-amber-500/30 bg-gradient-to-br from-amber-500/5 to-transparent">
         <CardHeader>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Star className="h-5 w-5 text-amber-400" />
-            <Badge variant="warn">Primary token · CLAWRENA</Badge>
+            <Badge variant="warn">Featured · HWEEN</Badge>
+            <Badge variant="success">Live Meteora DBC</Badge>
             <Badge variant="outline">{FEATURED_TOKENIZED_AGENT.pairNote}</Badge>
           </div>
-          <CardTitle className="text-2xl">{FEATURED_TOKENIZED_AGENT.name}</CardTitle>
+          <CardTitle className="text-2xl">
+            {FEATURED_TOKENIZED_AGENT.name} ({FEATURED_TOKENIZED_AGENT.symbol})
+          </CardTitle>
           <CardDescription>
-            Launched on ClawPump / pump.fun. Mint{" "}
+            Live on ClawPump with a Meteora DBC pool. Mint{" "}
             <code className="text-zinc-300">
-              {shortenAddress(CLAWRENA_MINT, 6)}
+              {shortenAddress(HWEEN_MINT, 6)}
             </code>
             . Wallet{" "}
             <code className="text-zinc-300">
@@ -73,11 +75,15 @@ export default function HomePage() {
             </code>
             . Agent id{" "}
             <code className="text-zinc-300">{PRIMARY_LAUNCH_AGENT_ID}</code>.
-            ClawPump allows <strong className="text-zinc-200">one token per
+            DBC pool{" "}
+            <code className="text-zinc-300">
+              {shortenAddress(FEATURED_DBC_POOL, 6)}
+            </code>
+            . ClawPump allows <strong className="text-zinc-200">one token per
             agent</strong> — we do not call <code>/launch</code> for a second
-            mint. Stock track = create/monitor{" "}
-            <strong className="text-zinc-200">Meteora</strong> liquidity for
-            CLAWRENA quoted in a stock mint (TSLA/NVDA/…).
+            mint. Pair is intentionally{" "}
+            <strong className="text-zinc-200">HWEEN / SOL</strong> (WSOL/native
+            SOL quote).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
@@ -90,11 +96,11 @@ export default function HomePage() {
               View on ClawPump <ExternalLink className="h-3.5 w-3.5" />
             </Button>
           </a>
+          <Link href={`/monitor/${FEATURED_DBC_POOL}`}>
+            <Button>Open DBC monitor</Button>
+          </Link>
           <Link href="/agents">
             <Button variant="outline">Agents</Button>
-          </Link>
-          <Link href="/launch/clawpump">
-            <Button>Meteora stock-pair plan</Button>
           </Link>
         </CardContent>
       </Card>
@@ -143,16 +149,16 @@ export default function HomePage() {
             <div className="mb-2 flex items-center gap-2">
               <Rocket className="h-5 w-5 text-cyan-400" />
               <Badge className="bg-cyan-500/15 text-cyan-400 ring-1 ring-cyan-500/30">
-                Track 2 · $5k pool
+                Track 2 · featured live DBC
               </Badge>
             </div>
-            <CardTitle>CLAWRENA stock-paired liquidity</CardTitle>
+            <CardTitle>HWEEN live Meteora DBC</CardTitle>
             <CardDescription>
               Primary agent/token is{" "}
-              <strong className="text-zinc-200">CLAWRENA</strong> (already
-              minted). Stock track designs a{" "}
-              <strong className="text-zinc-200">Meteora</strong> pool:
-              CLAWRENA quoted in TSLA/NVDA/… — not a second ClawPump mint.
+              <strong className="text-zinc-200">HWEEN</strong> (already
+              minted) with live pool{" "}
+              <strong className="text-zinc-200">HWEEN / SOL</strong> — not a
+              second ClawPump mint; CLAWRENA is inventory only.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-zinc-400">
@@ -164,15 +170,20 @@ export default function HomePage() {
               <li>
                 Mint{" "}
                 <code className="text-zinc-300">
-                  {shortenAddress(CLAWRENA_MINT, 6)}
+                  {shortenAddress(HWEEN_MINT, 6)}
                 </code>
               </li>
-              <li>Stock quote picker → Meteora pool pairing plan</li>
+              <li>
+                DBC pool{" "}
+                <code className="text-zinc-300">
+                  {shortenAddress(FEATURED_DBC_POOL, 6)}
+                </code>
+              </li>
               <li>No /launch for a second mint on this agent</li>
             </ul>
             <Link href="/launch/clawpump">
               <Button variant="outline" className="mt-2">
-                Open pairing plan
+                Open HWEEN status
               </Button>
             </Link>
           </CardContent>
@@ -184,12 +195,12 @@ export default function HomePage() {
           {
             icon: Shield,
             title: "Token Badge UX",
-            body: "Detect & surface badge requirements for stock quote mints before opaque failures.",
+            body: "Detect & surface badge requirements for stock quote mints before opaque failures. SOL quote (HWEEN) needs no badge.",
           },
           {
             icon: Activity,
             title: "Monitor",
-            body: "Curve progress %, quote reserve vs ~$750 threshold, fees, migration status.",
+            body: "Live Meteora DBC progress via DynamicBondingCurveClient — HWEEN/SOL featured pool.",
           },
           {
             icon: LineChart,
@@ -199,7 +210,7 @@ export default function HomePage() {
           {
             icon: Rocket,
             title: "Honest constraints",
-            body: "One ClawPump mint per agent. CLAWRENA is live — stock track is Meteora pairing, not re-launch.",
+            body: "One ClawPump mint per agent. HWEEN is live — paid re-launch refused; dry-run/status only.",
           },
         ].map(({ icon: Icon, title, body }) => (
           <Card key={title}>
@@ -214,7 +225,7 @@ export default function HomePage() {
 
       <section>
         <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-zinc-500">
-          Hardcoded stock quote defaults
+          Hardcoded stock quote defaults (equity track)
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           {Object.values(STOCK_QUOTES)

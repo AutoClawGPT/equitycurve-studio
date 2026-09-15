@@ -4,10 +4,11 @@ import {
   ClawPumpError,
 } from "@/lib/clawpump";
 import {
-  CLAWRENA_MINT,
   FEE_BPS_MAX,
   FEE_BPS_MIN,
+  FEATURED_DBC_POOL,
   FEATURED_TOKENIZED_AGENT,
+  HWEEN_MINT,
   PRIMARY_LAUNCH_AGENT_ID,
 } from "@/lib/constants";
 
@@ -25,7 +26,7 @@ type LaunchBody = {
 /**
  * Proxies to https://clawpump.tech/api/v1/launch using CLAWPUMP_API_KEY only.
  * Never exposes the key to the client. Requires explicit confirm: true for paid launch.
- * Refuses paid launch for CLAWRENA (already has a mint — one token per agent).
+ * Refuses paid launch for HWEEN (already has a mint — one token per agent).
  */
 export async function POST(req: Request) {
   let body: LaunchBody;
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const isClawrena = agentId === PRIMARY_LAUNCH_AGENT_ID;
+  const isHween = agentId === PRIMARY_LAUNCH_AGENT_ID;
   const payload = {
     agentId,
     pumpQuoteMint,
@@ -77,16 +78,18 @@ export async function POST(req: Request) {
   if (dryRun || confirm !== true) {
     return NextResponse.json({
       dryRun: true,
-      message: isClawrena
-        ? "CLAWRENA already has a mint — dry-run only. Use /launch/clawpump Meteora stock-pair plan; do not POST a second ClawPump mint."
+      message: isHween
+        ? "HWEEN already has a mint + live Meteora DBC pool — dry-run/status only. Do not POST a second ClawPump mint."
         : confirm === true
           ? "dryRun=true took precedence; paid launch not sent"
           : "Preflight only — set confirm: true (and dryRun: false) for paid launch",
       wouldPost: payload,
-      clawrena: isClawrena
+      hween: isHween
         ? {
-            mint: CLAWRENA_MINT,
+            mint: HWEEN_MINT,
             tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+            dbcPool: FEATURED_DBC_POOL,
+            pairNote: FEATURED_TOKENIZED_AGENT.pairNote,
             alreadyLaunched: true,
           }
         : undefined,
@@ -94,14 +97,15 @@ export async function POST(req: Request) {
     });
   }
 
-  // Hard refuse paid re-launch for CLAWRENA
-  if (isClawrena) {
+  // Hard refuse paid re-launch for HWEEN
+  if (isHween) {
     return NextResponse.json(
       {
         error:
-          "CLAWRENA already has a ClawPump mint (one token per agent). Paid /launch refused. Use the Meteora CLAWRENA×stock pairing plan instead.",
-        mint: CLAWRENA_MINT,
+          "HWEEN already has a ClawPump mint and live Meteora DBC pool (one token per agent). Paid /launch refused. Use /monitor for on-chain status.",
+        mint: HWEEN_MINT,
         tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+        dbcPool: FEATURED_DBC_POOL,
         agentId: PRIMARY_LAUNCH_AGENT_ID,
       },
       { status: 409 }

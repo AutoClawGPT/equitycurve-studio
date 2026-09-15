@@ -12,7 +12,12 @@ import { Alert } from "@/components/ui/alert";
 import { TokenBadgeBanner } from "@/components/token-badge-banner";
 import { readPoolMonitor } from "@/lib/dbc";
 import { explorerUrl, shortenAddress } from "@/lib/utils";
-import { MIGRATION_USD_HINT } from "@/lib/constants";
+import {
+  FEATURED_TOKENIZED_AGENT,
+  HWEEN_DBC_POOL,
+  MIGRATION_USD_HINT,
+  resolveFeaturedDbcPool,
+} from "@/lib/constants";
 
 export default async function MonitorPoolPage({
   params,
@@ -21,21 +26,46 @@ export default async function MonitorPoolPage({
 }) {
   const { pool } = await params;
   const snap = await readPoolMonitor(pool);
+  const featured =
+    pool === resolveFeaturedDbcPool() ||
+    pool === HWEEN_DBC_POOL ||
+    Boolean(snap.liveMeteoraDbc && snap.baseSymbol === "HWEEN");
+  const pairLabel =
+    snap.baseSymbol && snap.quoteSymbol
+      ? `${snap.baseSymbol}/${snap.quoteSymbol}`
+      : featured
+        ? "HWEEN/SOL"
+        : `${snap.quoteSymbol || "QUOTE"} pool`;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Badge
-            variant={snap.source === "on-chain" ? "success" : "warn"}
-            className="mb-2"
-          >
-            {snap.source === "on-chain" ? "On-chain read" : "Stub progress UI"}
-          </Badge>
-          <h1 className="text-3xl font-bold text-zinc-50">Pool monitor</h1>
+          <div className="mb-2 flex flex-wrap gap-2">
+            {featured && (
+              <Badge variant="success">Live Meteora DBC</Badge>
+            )}
+            {featured && (
+              <Badge variant="warn">HWEEN / SOL</Badge>
+            )}
+            <Badge
+              variant={snap.source === "on-chain" ? "success" : "warn"}
+            >
+              {snap.source === "on-chain" ? "On-chain read" : "Fallback UI"}
+            </Badge>
+          </div>
+          <h1 className="text-3xl font-bold text-zinc-50">
+            Pool monitor · {pairLabel}
+          </h1>
           <p className="mt-1 font-mono text-xs text-zinc-500">
             {snap.poolAddress}
           </p>
+          {featured && (
+            <p className="mt-1 text-sm text-zinc-400">
+              {FEATURED_TOKENIZED_AGENT.name} ·{" "}
+              {FEATURED_TOKENIZED_AGENT.pairNote}
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           <a href={explorerUrl(pool)} target="_blank" rel="noreferrer">
@@ -43,6 +73,17 @@ export default async function MonitorPoolPage({
               Explorer
             </Button>
           </a>
+          {featured && (
+            <a
+              href={FEATURED_TOKENIZED_AGENT.tokenUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button variant="secondary" size="sm">
+                ClawPump token
+              </Button>
+            </a>
+          )}
           <Link href="/monitor">
             <Button variant="secondary" size="sm">
               All pools
@@ -51,10 +92,17 @@ export default async function MonitorPoolPage({
         </div>
       </div>
 
-      <TokenBadgeBanner
-        required={snap.tokenBadgeRequired}
-        present={snap.tokenBadgePresent}
-      />
+      {snap.tokenBadgeRequired && (
+        <TokenBadgeBanner
+          required={snap.tokenBadgeRequired}
+          present={snap.tokenBadgePresent}
+        />
+      )}
+      {!snap.tokenBadgeRequired && featured && (
+        <Alert variant="info">
+          SOL/WSOL quote — Token Badge not required for this HWEEN/SOL pool.
+        </Alert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -84,14 +132,22 @@ export default async function MonitorPoolPage({
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-zinc-500">
-            vs threshold {snap.migrationThreshold} (~$
-            {snap.migrationThresholdUsd || MIGRATION_USD_HINT} USD hint)
+            vs threshold {snap.migrationThreshold}{" "}
+            {snap.quoteSymbol}
+            {snap.quoteSymbol === "SOL"
+              ? ` (USD hint ~$${snap.migrationThresholdUsd || MIGRATION_USD_HINT})`
+              : ` (~$${snap.migrationThresholdUsd || MIGRATION_USD_HINT} USD hint)`}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardDescription>Fees collected (quote)</CardDescription>
-            <CardTitle className="text-3xl">{snap.feesCollectedQuote}</CardTitle>
+            <CardTitle className="text-3xl">
+              {snap.feesCollectedQuote}
+              <span className="ml-1 text-base font-normal text-zinc-500">
+                {snap.quoteSymbol}
+              </span>
+            </CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -111,8 +167,10 @@ export default async function MonitorPoolPage({
         <CardHeader>
           <CardTitle>Details</CardTitle>
           <CardDescription>
+            {snap.baseSymbol ? `${snap.baseSymbol} / ` : ""}
             Quote {snap.quoteSymbol} ·{" "}
             {shortenAddress(snap.quoteMint, 6)}
+            {snap.baseMint ? ` · base ${shortenAddress(snap.baseMint, 6)}` : ""}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">

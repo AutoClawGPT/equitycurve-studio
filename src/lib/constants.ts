@@ -3,6 +3,9 @@
 export const DBC_PROGRAM_ID =
   "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN";
 
+/** Native SOL wrapped mint (WSOL) — HWEEN DBC quote is intentional SOL */
+export const WSOL_MINT = "So11111111111111111111111111111111111111112";
+
 export const MIGRATION_USD_HINT = 750;
 
 export const STOCK_QUOTES = {
@@ -33,49 +36,102 @@ export const STOCK_QUOTES = {
 } as const;
 
 /**
- * THE hackathon tokenized agent — CLAWRENA only.
- * ClawPump allows one token per agent; CLAWRENA already has a mint.
+ * THE featured live Meteora DBC agent/token — HWEEN only.
+ * ClawPump allows one token per agent; HWEEN already has a mint + DBC pool.
  */
 export const FEATURED_TOKENIZED_AGENT = {
-  id: "c117ac54-5e58-45a7-bbc1-49947f63ae95",
-  name: "CLAWRENA",
-  wallet: "7mxJGKLmznGDx1pUMXxgQzfJxZfjRZdTDNK9q245C1e2",
-  tokenAddress: "7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene",
+  id: "bcd2f8a1-5336-4dea-a29a-459591b058e7",
+  name: "Halloween Ai Agents",
+  symbol: "HWEEN",
+  wallet: "6e1sNJe58xFUAk8QaevmPGxV4iN5dcGhkmEZSoFNnFFU",
+  tokenAddress: "2PbF5H67CWNwqLz67Nsqd9puP8qFkqJF5xaiobCkau6A",
   tokenUrl:
-    "https://clawpump.tech/tokens/7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene",
-  pairNote: "pump.fun CLAWRENA/SOL — primary Stocklana token",
-  status: "stopped",
+    "https://clawpump.tech/tokens/2PbF5H67CWNwqLz67Nsqd9puP8qFkqJF5xaiobCkau6A",
+  dbcPool: "DtWYmvqE6G3ybKYCWbQTk9Nb9tcGjATuKUBpsBC33JoM",
+  pairNote: "HWEEN / SOL (WSOL/native SOL quote — intentional)",
+  status: "running",
+  featured: true as const,
 } as const;
 
-/** Alias used across the app — always CLAWRENA */
+/** Alias used across the app — always HWEEN */
 export const PRIMARY_AGENT = FEATURED_TOKENIZED_AGENT;
 
-/** Primary agent id for UI defaults / pipeline (CLAWRENA only) */
+/** Primary agent id for UI defaults / pipeline (HWEEN only) */
 export const PRIMARY_LAUNCH_AGENT_ID = FEATURED_TOKENIZED_AGENT.id;
 
-/** CLAWRENA mint (pump.fun) */
-export const CLAWRENA_MINT = FEATURED_TOKENIZED_AGENT.tokenAddress;
+/** HWEEN mint (ClawPump / DBC base) */
+export const HWEEN_MINT = FEATURED_TOKENIZED_AGENT.tokenAddress;
+
+/** Live Meteora DBC pool for featured HWEEN/SOL */
+export const HWEEN_DBC_POOL = FEATURED_TOKENIZED_AGENT.dbcPool;
 
 /**
- * Convenience shape matching older CLAWPUMP_AGENTS.CLAWRENA lookups.
- * Prefer PRIMARY_AGENT / FEATURED_TOKENIZED_AGENT in new code.
+ * Featured DBC pool address. Optional override via NEXT_PUBLIC_FEATURED_POOL.
+ * Defaults to the live HWEEN pool.
+ */
+export const FEATURED_DBC_POOL =
+  (typeof process !== "undefined" &&
+    process.env.NEXT_PUBLIC_FEATURED_POOL &&
+    process.env.NEXT_PUBLIC_FEATURED_POOL.trim()) ||
+  HWEEN_DBC_POOL;
+
+/** Resolve featured pool at call time (env may differ per runtime) */
+export function resolveFeaturedDbcPool(): string {
+  const fromEnv =
+    typeof process !== "undefined"
+      ? process.env.NEXT_PUBLIC_FEATURED_POOL?.trim()
+      : undefined;
+  return fromEnv || HWEEN_DBC_POOL;
+}
+
+/**
+ * Known ClawPump agents. HWEEN is featured; CLAWRENA kept but NOT featured.
  */
 export const CLAWPUMP_AGENTS = {
-  CLAWRENA: {
+  HWEEN: {
     id: FEATURED_TOKENIZED_AGENT.id,
     name: FEATURED_TOKENIZED_AGENT.name,
+    symbol: FEATURED_TOKENIZED_AGENT.symbol,
     wallet: FEATURED_TOKENIZED_AGENT.wallet,
     status: FEATURED_TOKENIZED_AGENT.status,
     tokenAddress: FEATURED_TOKENIZED_AGENT.tokenAddress,
-    note: "THE hackathon token — already launched on ClawPump (one mint per agent)",
+    dbcPool: FEATURED_TOKENIZED_AGENT.dbcPool,
+    tokenUrl: FEATURED_TOKENIZED_AGENT.tokenUrl,
+    pairNote: FEATURED_TOKENIZED_AGENT.pairNote,
+    featured: true as const,
+    note: "THE featured live Meteora DBC agent — already launched (one mint per agent)",
+  },
+  CLAWRENA: {
+    id: "c117ac54-5e58-45a7-bbc1-49947f63ae95",
+    name: "CLAWRENA",
+    symbol: "CLAWRENA",
+    wallet: "7mxJGKLmznGDx1pUMXxgQzfJxZfjRZdTDNK9q245C1e2",
+    status: "stopped",
+    tokenAddress: "7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene",
+    tokenUrl:
+      "https://clawpump.tech/tokens/7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene",
+    featured: false as const,
+    note: "NOT featured for this submission — inventory only",
   },
 } as const;
+
+/** Legacy CLAWRENA mint (not featured) */
+export const CLAWRENA_MINT = CLAWPUMP_AGENTS.CLAWRENA.tokenAddress;
 
 /**
  * Secondary inventory only (API fallback / agents page).
  * Never treat these as the primary launch / demo agent.
+ * CLAWRENA included here and marked not featured.
  */
 export const OTHER_AGENTS = [
+  {
+    id: CLAWPUMP_AGENTS.CLAWRENA.id,
+    name: CLAWPUMP_AGENTS.CLAWRENA.name,
+    wallet: CLAWPUMP_AGENTS.CLAWRENA.wallet,
+    status: CLAWPUMP_AGENTS.CLAWRENA.status,
+    tokenAddress: CLAWPUMP_AGENTS.CLAWRENA.tokenAddress as string | null,
+    note: "NOT featured for this submission — inventory only",
+  },
   {
     id: "ad3b3401-2a15-4cd0-bdf5-05dd7fb4dcfb",
     name: "CLAWRENAi",
@@ -164,4 +220,5 @@ export const LINKS = {
   clawpumpDocs: "https://clawpump.tech/docs",
   invent: "https://github.com/MeteoraAg/meteora-invent",
   featuredToken: FEATURED_TOKENIZED_AGENT.tokenUrl,
+  featuredPoolExplorer: `https://solscan.io/account/${HWEEN_DBC_POOL}`,
 } as const;

@@ -93,7 +93,7 @@ export type PumpPair = {
   [key: string]: unknown;
 };
 
-/** Fallback agents when API key missing or upstream down — CLAWRENA first */
+/** Fallback agents when API key missing or upstream down — HWEEN (featured) first */
 export const FALLBACK_AGENTS: ClawPumpAgent[] = [
   {
     id: FEATURED_TOKENIZED_AGENT.id,

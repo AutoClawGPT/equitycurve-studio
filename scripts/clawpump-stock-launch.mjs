@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * CLAWRENA status + stock-pair plan (Meteora).
+ * HWEEN status + live Meteora DBC monitor plan.
  *
- * Purpose (renamed from "new ClawPump launch"):
- *   - Fetch CLAWRENA agent status from Partner API
- *   - List pump-pairs / stock quote mints
- *   - Dry-run quote a CLAWRENA × stock Meteora pool design
+ * Purpose:
+ *   - Fetch HWEEN agent status from Partner API
+ *   - List pump-pairs / stock quote mints (equity track inventory)
+ *   - Dry-run / status only for featured live HWEEN/SOL DBC pool
  *
  * Honest constraints:
  *   - ClawPump allows ONE token per agent
- *   - CLAWRENA already has mint 7pkqvf… — we do NOT call POST /launch for a second mint
+ *   - HWEEN already has mint 2PbF5H… + DBC pool DtWYmvq… — we do NOT call POST /launch
  *   - No invented ClawPump DBC-create API
+ *   - CLAWRENA is NOT featured for this submission
  */
 import { readFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
@@ -19,14 +20,16 @@ import { fileURLToPath } from "url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const API_BASE = "https://clawpump.tech/api/v1";
 
-/** ONLY primary agent for this hackathon project */
-const DEFAULT_AGENT_ID = "c117ac54-5e58-45a7-bbc1-49947f63ae95"; // CLAWRENA
-const CLAWRENA_MINT = "7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene";
-const CLAWRENA_WALLET = "7mxJGKLmznGDx1pUMXxgQzfJxZfjRZdTDNK9q245C1e2";
-const CLAWRENA_TOKEN_URL =
-  "https://clawpump.tech/tokens/7pkqvfHe6WREhvZ1ergfXtz3F6MQfXCfcAZiumCt6Ene";
-const DEFAULT_QUOTE_SYMBOL = "TSLA";
-const DEFAULT_QUOTE_MINT = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
+/** ONLY featured agent for this hackathon project */
+const DEFAULT_AGENT_ID = "bcd2f8a1-5336-4dea-a29a-459591b058e7"; // HWEEN
+const HWEEN_MINT = "2PbF5H67CWNwqLz67Nsqd9puP8qFkqJF5xaiobCkau6A";
+const HWEEN_WALLET = "6e1sNJe58xFUAk8QaevmPGxV4iN5dcGhkmEZSoFNnFFU";
+const HWEEN_TOKEN_URL =
+  "https://clawpump.tech/tokens/2PbF5H67CWNwqLz67Nsqd9puP8qFkqJF5xaiobCkau6A";
+const HWEEN_DBC_POOL = "DtWYmvqE6G3ybKYCWbQTk9Nb9tcGjATuKUBpsBC33JoM";
+const HWEEN_PAIR_NOTE = "HWEEN / SOL (WSOL/native SOL quote — intentional)";
+const DEFAULT_QUOTE_SYMBOL = "SOL";
+const DEFAULT_QUOTE_MINT = "So11111111111111111111111111111111111111112";
 const DEFAULT_FEE_BPS = 200;
 
 function loadEnvFile(path) {
@@ -121,9 +124,10 @@ async function main() {
     flags.has("confirm") &&
     process.env.CLAWPUMP_EXECUTE === "1";
 
+  const isHween = agentId === DEFAULT_AGENT_ID;
   const steps = [];
 
-  // 1. GET agents/{id} — CLAWRENA status
+  // 1. GET agents/{id} — HWEEN status
   const agentRes = await api(`/agents/${agentId}`, { key });
   steps.push({
     step: "GET /agents/{id}",
@@ -135,19 +139,19 @@ async function main() {
     (agentRes.data && !Array.isArray(agentRes.data) ? agentRes.data : null) ||
     {
       id: agentId,
-      name: "CLAWRENA",
-      wallet: CLAWRENA_WALLET,
-      tokenAddress: CLAWRENA_MINT,
+      name: "Halloween Ai Agents",
+      wallet: HWEEN_WALLET,
+      tokenAddress: HWEEN_MINT,
       note: "fallback local metadata",
     };
 
-  const agentName = agent.name || agent.displayName || "CLAWRENA";
+  const agentName = agent.name || agent.displayName || "Halloween Ai Agents";
   const wallet =
-    agent.walletAddress || agent.wallet || CLAWRENA_WALLET;
-  const tokenAddress = agent.tokenAddress || CLAWRENA_MINT;
+    agent.walletAddress || agent.wallet || HWEEN_WALLET;
+  const tokenAddress = agent.tokenAddress || HWEEN_MINT;
   const alreadyHasToken = Boolean(tokenAddress);
 
-  // 2. GET pump-pairs — stock quote inventory
+  // 2. GET pump-pairs — inventory (equity track / optional)
   const pairsRes = await api(`/pump-pairs`, { key });
   steps.push({
     step: "GET /pump-pairs",
@@ -162,26 +166,33 @@ async function main() {
       return mint === quoteMint || sym === quoteSymbol.toUpperCase();
     }) || null;
 
-  // 3. Dry-run Meteora pairing plan (no ClawPump /launch — agent already has mint)
-  const meteoraPlan = {
-    purpose: "CLAWRENA status + stock-pair plan",
+  // 3. Dry-run / status only — never POST /launch for HWEEN
+  const statusPlan = {
+    purpose: "HWEEN status + live Meteora DBC (dry-run only)",
     mode: wantExecute
       ? "execute-gated-but-launch-skipped"
       : "dry-run",
     agent: {
       id: agent.id || agentId,
       name: agentName,
+      symbol: "HWEEN",
       wallet,
       status: agent.status || null,
       tokenAddress,
-      tokenUrl: CLAWRENA_TOKEN_URL,
+      tokenUrl: HWEEN_TOKEN_URL,
     },
     clawpumpConstraint: {
       oneTokenPerAgent: true,
       alreadyHasToken,
       willCallLaunch: false,
       reason:
-        "CLAWRENA already has a mint. Do not POST /launch for a second mint on this agent.",
+        "HWEEN already has a mint + live DBC pool. Do not POST /launch for a second mint on this agent.",
+    },
+    featuredDbc: {
+      pool: HWEEN_DBC_POOL,
+      pair: "HWEEN/SOL",
+      pairNote: HWEEN_PAIR_NOTE,
+      program: "dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN",
     },
     quote: {
       symbol: quoteSymbol,
@@ -201,31 +212,32 @@ async function main() {
       pumpPairsCount: pairs.length,
     },
     meteoraPoolDesign: {
-      base: { symbol: "CLAWRENA", mint: tokenAddress },
-      quote: { symbol: quoteSymbol, mint: quoteMint },
-      intendedPair: `CLAWRENA/${quoteSymbol}`,
-      venue: "Meteora (use Studio equity presets / DAMM — not ClawPump DBC-create)",
+      base: { symbol: "HWEEN", mint: tokenAddress },
+      quote: { symbol: "SOL", mint: DEFAULT_QUOTE_MINT },
+      intendedPair: "HWEEN/SOL",
+      dbcPool: HWEEN_DBC_POOL,
+      venue: "Live Meteora DBC — monitor via DynamicBondingCurveClient",
       nextSteps: [
-        "Verify Token Badge on stock quote mint",
-        "Size migration ~$750+ USD in quote",
-        "Use configs/equity-*.dbc.json + /studio",
+        "Open /monitor/" + HWEEN_DBC_POOL,
+        "Paid re-launch refused for HWEEN",
         "Do not invent ClawPump DBC-create endpoints",
       ],
     },
     steps,
     honesty:
-      "This script monitors CLAWRENA and dry-runs a Meteora stock-pair plan. It does not launch a new ClawPump token.",
+      "This script monitors HWEEN and reports live DBC pool facts. It does not launch a new ClawPump token.",
+    clawrenaNotFeatured: true,
   };
 
-  if (wantExecute) {
-    meteoraPlan.executeNote =
-      "CLAWPUMP_EXECUTE + --execute --confirm set, but /launch is intentionally skipped because CLAWRENA already has a mint.";
+  if (wantExecute || isHween) {
+    statusPlan.executeNote =
+      "Paid /launch is intentionally skipped because HWEEN already has a mint (dry-run/status only).";
   }
 
   const criticalOk = agentRes.ok && pairsRes.ok;
   const summary = {
     ok: Boolean(criticalOk),
-    ...meteoraPlan,
+    ...statusPlan,
   };
 
   console.log(JSON.stringify(summary, null, 2));

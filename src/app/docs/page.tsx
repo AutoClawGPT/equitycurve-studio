@@ -8,9 +8,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  CLAWRENA_MINT,
   DBC_PROGRAM_ID,
+  FEATURED_DBC_POOL,
   FEATURED_TOKENIZED_AGENT,
+  HWEEN_MINT,
   LINKS,
   MIGRATION_USD_HINT,
   PRIMARY_LAUNCH_AGENT_ID,
@@ -20,14 +21,15 @@ import {
 const checklist = [
   "Ship EquityCurve Studio dual-track demo (this app)",
   "Meteora DBC track: equity presets in configs/ + Studio builder + dry-run launch UX",
-  "CLAWRENA is the ONLY primary ClawPump token/agent for this submission",
-  "Stock track: Meteora CLAWRENA × stock (TSLA/NVDA/…) pairing plan — not a second mint",
-  "Honest: ClawPump = one token per agent; do not call /launch for CLAWRENA again",
-  "Document Token Badge + ~$750 migration + DAMM v2 only (no RateLimiter)",
+  "HWEEN is the ONLY featured live Meteora DBC agent/token for this submission",
+  "Honest SOL pair note: HWEEN / SOL (WSOL/native SOL quote — intentional)",
+  "Live DBC pool DtWYmvq… monitored via DynamicBondingCurveClient",
+  "Honest: ClawPump = one token per agent; do not call /launch for HWEEN again",
+  "CLAWRENA kept in inventory but NOT featured",
+  "Document Token Badge (stock quotes) + ~$750 migration + DAMM v2 only (no RateLimiter)",
   "No secrets in git — CLAWPUMP_API_KEY only via env",
-  "README + /docs submission checklist",
+  "README + BUILD_SPEC + /docs submission checklist",
   "pnpm build succeeds; all routes render",
-  "Optional: funded mainnet wallet + stock quote inventory for live Meteora pool create",
 ];
 
 export default function DocsPage() {
@@ -41,8 +43,8 @@ export default function DocsPage() {
           Stocklana submission checklist
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-          Dual-track pitch centered on <strong>CLAWRENA</strong>, live facts,
-          and links for judges.
+          Dual-track pitch centered on <strong>HWEEN</strong> (live Meteora
+          DBC), live facts, and links for judges.
         </p>
       </div>
 
@@ -85,14 +87,15 @@ export default function DocsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Track 2 — CLAWRENA stocknized liquidity</CardTitle>
+            <CardTitle>Track 2 — HWEEN live Meteora DBC</CardTitle>
             <CardDescription>
-              Launched ClawPump token + Meteora stock pair plan
+              Featured ClawPump agent + live HWEEN/SOL DBC pool
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-zinc-400">
             <p>
-              Primary token: {FEATURED_TOKENIZED_AGENT.name}{" "}
+              Featured token: {FEATURED_TOKENIZED_AGENT.symbol} ·{" "}
+              {FEATURED_TOKENIZED_AGENT.name}{" "}
               <a className="text-amber-400 hover:underline" href={FEATURED_TOKENIZED_AGENT.tokenUrl} target="_blank" rel="noreferrer">
                 live →
               </a>
@@ -103,17 +106,25 @@ export default function DocsPage() {
             </p>
             <p>
               Mint:{" "}
-              <code className="text-zinc-200">{CLAWRENA_MINT}</code>
+              <code className="text-zinc-200">{HWEEN_MINT}</code>
             </p>
             <p>
               Wallet:{" "}
               <code className="text-zinc-200">{FEATURED_TOKENIZED_AGENT.wallet}</code>
             </p>
             <p>
-              Quotes for Meteora plan: TSLA {STOCK_QUOTES.TSLA.mint.slice(0, 8)}… · NVDA · AAPL
+              DBC pool:{" "}
+              <code className="text-zinc-200">{FEATURED_DBC_POOL}</code>
+            </p>
+            <p>
+              Pair: {FEATURED_TOKENIZED_AGENT.pairNote}
+            </p>
+            <p>
+              Equity-track quote refs: TSLA {STOCK_QUOTES.TSLA.mint.slice(0, 8)}… · NVDA · AAPL
             </p>
             <p>
               Routes: <Link className="text-emerald-400" href="/launch/clawpump">/launch/clawpump</Link>,{" "}
+              <Link className="text-emerald-400" href={`/monitor/${FEATURED_DBC_POOL}`}>/monitor/[HWEEN pool]</Link>,{" "}
               <Link className="text-emerald-400" href="/agents">/agents</Link>
             </p>
             <a className="text-emerald-400 hover:underline" href={LINKS.clawpumpDevs} target="_blank" rel="noreferrer">

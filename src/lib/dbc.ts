@@ -1,10 +1,20 @@
 /**
  * Meteora DBC helpers + transaction builder stubs.
  * Real SDK imports are used; full on-chain submit requires funded wallet + RPC.
+ * readPoolMonitor uses DynamicBondingCurveClient for real progress when possible.
  */
 
 import { Connection, PublicKey, Transaction } from "@solana/web3.js";
-import { DBC_PROGRAM_ID, MIGRATION_USD_HINT, STOCK_QUOTES } from "./constants";
+import {
+  DBC_PROGRAM_ID,
+  FEATURED_TOKENIZED_AGENT,
+  HWEEN_DBC_POOL,
+  HWEEN_MINT,
+  MIGRATION_USD_HINT,
+  STOCK_QUOTES,
+  WSOL_MINT,
+  resolveFeaturedDbcPool,
+} from "./constants";
 
 export type EquityDbcConfig = {
   quoteMint: string;
@@ -61,6 +71,8 @@ export type PoolMonitorSnapshot = {
   poolAddress: string;
   quoteMint: string;
   quoteSymbol?: string;
+  baseMint?: string;
+  baseSymbol?: string;
   progressPct: number;
   quoteReserve: number;
   migrationThreshold: number;
@@ -72,7 +84,55 @@ export type PoolMonitorSnapshot = {
   tokenBadgePresent: boolean | null;
   source: "on-chain" | "stub";
   notes: string[];
+  liveMeteoraDbc?: boolean;
 };
+
+function bnToNumber(value: unknown): number {
+  if (value == null) return 0;
+  if (typeof value === "number") return value;
+  if (typeof value === "bigint") return Number(value);
+  if (typeof value === "string") return Number(value);
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "toString" in value &&
+    typeof (value as { toString: () => string }).toString === "function"
+  ) {
+    return Number((value as { toString: () => string }).toString());
+  }
+  return Number(value);
+}
+
+function pubkeyToString(value: unknown): string {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "toBase58" in value &&
+    typeof (value as { toBase58: () => string }).toBase58 === "function"
+  ) {
+    return (value as { toBase58: () => string }).toBase58();
+  }
+  return String(value);
+}
+
+function isFeaturedHweenPool(poolAddress: string): boolean {
+  const featured = resolveFeaturedDbcPool();
+  return (
+    poolAddress === featured ||
+    poolAddress === HWEEN_DBC_POOL ||
+    poolAddress === FEATURED_TOKENIZED_AGENT.dbcPool
+  );
+}
+
+function isSolQuoteMint(mint: string): boolean {
+  return (
+    mint === WSOL_MINT ||
+    mint === "11111111111111111111111111111111" ||
+    mint === ""
+  );
+}
 
 /** Dynamically import SDK so client bundles can tree-shake / SSR safely */
 export async function getDbcSdk() {
@@ -134,7 +194,6 @@ export async function buildDbcPoolCreateStub(params: {
     warnings.push("DAMM v2 requires ≥10% LP permanently locked.");
   }
 
-  // Prove SDK is importable (real dependency wired)
   let sdkVersionNote = "SDK import pending";
   try {
     const sdk = await getDbcSdk();
@@ -191,13 +250,15 @@ export async function buildDbcPoolCreateStub(params: {
 }
 
 /**
- * STUB: Read pool progress. Falls back to synthetic progress when RPC/account missing.
+ * Read pool progress via DynamicBondingCurveClient when possible.
+ * For the featured HWEEN/SOL pool: NEVER return fake TSLA stub numbers.
+ * Graceful fallback only if the account is missing / RPC fails.
  */
 export async function readPoolMonitor(
   poolAddress: string
 ): Promise<PoolMonitorSnapshot> {
   const notes: string[] = [];
-  const tokenBadgePresent: boolean | null = null;
+  const featured = isFeaturedHweenPool(poolAddress);
 
   try {
     const connection = createConnection();
@@ -205,39 +266,203 @@ export async function readPoolMonitor(
     const info = await connection.getAccountInfo(pubkey);
 
     if (!info) {
-      notes.push("Pool account not found on RPC — showing stub progress UI.");
-      return stubSnapshot(poolAddress, notes);
+      notes.push("Pool account not found on RPC — graceful fallback (no fake TSLA numbers for featured HWEEN).");
+      return featured
+        ? hweenMissingSnapshot(poolAddress, notes)
+        : stubSnapshot(poolAddress, notes);
     }
 
     notes.push(
-      `Account found (${info.data.length} bytes, owner=${info.owner.toBase58()}). Full DBC state decode requires SDK pool parser — showing estimated progress.`
+      `Account found (${info.data.length} bytes, owner=${info.owner.toBase58()}).`
     );
 
+    const sdk = await getDbcSdk();
+    const client = sdk.DynamicBondingCurveClient.create(connection, "confirmed");
+
+    const poolAccount = await client.state.getPool(poolAddress);
+    if (!poolAccount) {
+      notes.push("DynamicBondingCurveClient.state.getPool returned null.");
+      return featured
+        ? hweenMissingSnapshot(poolAddress, notes)
+        : stubSnapshot(poolAddress, notes);
+    }
+    // SDK VirtualPool wraps fields under poolState (bytemuck IDL)
+    const pool = (poolAccount as { poolState?: Record<string, unknown> }).poolState
+      ? (poolAccount as { poolState: Record<string, unknown> }).poolState
+      : (poolAccount as unknown as Record<string, unknown>);
+
+    let progressRatio = 0;
     try {
-      const sdk = await getDbcSdk();
-      notes.push(
-        `SDK available for decode: ${Object.keys(sdk).includes("DynamicBondingCurveClient") ? "DynamicBondingCurveClient present" : "see SDK exports"}`
-      );
+      progressRatio = await client.state.getPoolQuoteTokenCurveProgress(poolAddress);
     } catch (e) {
-      notes.push(`SDK: ${e instanceof Error ? e.message : String(e)}`);
+      notes.push(
+        `getPoolQuoteTokenCurveProgress: ${e instanceof Error ? e.message : String(e)}`
+      );
     }
 
-    // Without full layout decode we return partial stub with on-chain confirmation
+    let thresholdRaw = 0;
+    try {
+      const thr = await client.state.getPoolMigrationQuoteThreshold(poolAddress);
+      thresholdRaw = bnToNumber(thr);
+    } catch (e) {
+      notes.push(
+        `getPoolMigrationQuoteThreshold: ${e instanceof Error ? e.message : String(e)}`
+      );
+    }
+
+    let feesCollectedRaw = 0;
+    try {
+      const fees = await client.state.getPoolFeeMetrics(poolAddress);
+      feesCollectedRaw =
+        bnToNumber(fees?.total?.totalTradingQuoteFee) +
+        bnToNumber(fees?.current?.partnerQuoteFee) +
+        bnToNumber(fees?.current?.creatorQuoteFee);
+    } catch (e) {
+      // fall back to pool account fee fields
+      feesCollectedRaw =
+        bnToNumber(pool["partnerQuoteFee"]) + bnToNumber(pool["creatorQuoteFee"]);
+      notes.push(
+        `getPoolFeeMetrics fallback to pool fees: ${e instanceof Error ? e.message : String(e)}`
+      );
+    }
+
+    let quoteMint = WSOL_MINT;
+    let migrationOptionNum = 1;
+    let quoteDecimals = 9;
+    try {
+      const config = await client.state.getPoolConfig(pool["config"] as never);
+      if (config) {
+        quoteMint = pubkeyToString(config.quoteMint) || WSOL_MINT;
+        migrationOptionNum = Number(config.migrationOption ?? 1);
+        if (thresholdRaw === 0) {
+          thresholdRaw = bnToNumber(config.migrationQuoteThreshold);
+        }
+        // tokenQuoteDecimal is often on config; SOL/WSOL = 9
+        const cfgDec = Number(
+          (config as { tokenDecimal?: number }).tokenDecimal ?? NaN
+        );
+        if (!isSolQuoteMint(quoteMint) && Number.isFinite(cfgDec)) {
+          quoteDecimals = cfgDec;
+        }
+      }
+    } catch (e) {
+      notes.push(
+        `getPoolConfig: ${e instanceof Error ? e.message : String(e)}`
+      );
+    }
+
+    const solQuote = isSolQuoteMint(quoteMint);
+    if (solQuote) {
+      quoteMint = WSOL_MINT;
+      quoteDecimals = 9;
+    } else if (isStockQuoteMint(quoteMint)) {
+      quoteDecimals = 8;
+    }
+
+    const quoteReserveRaw = bnToNumber(pool["quoteReserve"]);
+    const quoteReserve = quoteReserveRaw / 10 ** quoteDecimals;
+    const migrationThreshold = thresholdRaw / 10 ** quoteDecimals;
+    const feesCollectedQuote = feesCollectedRaw / 10 ** quoteDecimals;
+    const progressPct =
+      Math.round(Math.min(100, Math.max(0, progressRatio * 100)) * 100) / 100;
+
+    const isMigrated = Number(pool["isMigrated"]) === 1;
+    let migrationStatus: PoolMonitorSnapshot["migrationStatus"] = "bonding";
+    if (isMigrated) migrationStatus = "migrated";
+    else if (progressRatio >= 1 || quoteReserveRaw >= thresholdRaw && thresholdRaw > 0)
+      migrationStatus = "ready";
+
+    const baseMint = pubkeyToString(pool["baseMint"]);
+    const isHweenBase = baseMint === HWEEN_MINT || featured;
+
+    notes.push(
+      "Decoded via DynamicBondingCurveClient (source: on-chain)."
+    );
+    if (solQuote) {
+      notes.push(
+        "Quote is SOL/WSOL — intentional for HWEEN/SOL. Token Badge not required for native SOL quote."
+      );
+    }
+    if (isHweenBase) {
+      notes.push(
+        `Featured live pool: ${FEATURED_TOKENIZED_AGENT.symbol} / SOL · ${FEATURED_TOKENIZED_AGENT.pairNote}`
+      );
+    }
+
     return {
-      ...stubSnapshot(poolAddress, notes),
+      poolAddress,
+      quoteMint,
+      quoteSymbol: solQuote ? "SOL" : stockSymbolForMint(quoteMint),
+      baseMint: baseMint || undefined,
+      baseSymbol: isHweenBase ? FEATURED_TOKENIZED_AGENT.symbol : undefined,
+      progressPct,
+      quoteReserve: round4(quoteReserve),
+      migrationThreshold: round4(migrationThreshold),
+      migrationThresholdUsd: solQuote
+        ? MIGRATION_USD_HINT
+        : migrationThreshold || MIGRATION_USD_HINT,
+      feesCollectedQuote: round4(feesCollectedQuote),
+      migrationStatus,
+      migrationOption: migrationOptionNum === 1 ? "DAMM v2" : "unknown",
+      tokenBadgeRequired: solQuote ? false : isStockQuoteMint(quoteMint),
+      tokenBadgePresent: null,
       source: "on-chain",
-      progressPct: 12,
-      migrationStatus: "bonding",
-      tokenBadgePresent,
+      liveMeteoraDbc: true,
+      notes,
     };
   } catch (e) {
     notes.push(
-      `RPC read failed: ${e instanceof Error ? e.message : String(e)}. Using stub.`
+      `RPC/SDK read failed: ${e instanceof Error ? e.message : String(e)}.`
     );
-    return stubSnapshot(poolAddress, notes);
+    return featured
+      ? hweenMissingSnapshot(poolAddress, notes)
+      : stubSnapshot(poolAddress, notes);
   }
 }
 
+function stockSymbolForMint(mint: string): string {
+  const hit = Object.values(STOCK_QUOTES).find((q) => q.mint === mint);
+  return hit?.symbol || "QUOTE";
+}
+
+function round4(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 10000) / 10000;
+}
+
+/**
+ * Featured HWEEN pool missing / unreadable — SOL branding, zeros, NOT TSLA stubs.
+ */
+function hweenMissingSnapshot(
+  poolAddress: string,
+  notes: string[]
+): PoolMonitorSnapshot {
+  return {
+    poolAddress,
+    quoteMint: WSOL_MINT,
+    quoteSymbol: "SOL",
+    baseMint: HWEEN_MINT,
+    baseSymbol: FEATURED_TOKENIZED_AGENT.symbol,
+    progressPct: 0,
+    quoteReserve: 0,
+    migrationThreshold: 0,
+    migrationThresholdUsd: MIGRATION_USD_HINT,
+    feesCollectedQuote: 0,
+    migrationStatus: "unknown",
+    migrationOption: "DAMM v2",
+    tokenBadgeRequired: false,
+    tokenBadgePresent: null,
+    source: "stub",
+    liveMeteoraDbc: true,
+    notes: [
+      ...notes,
+      `Featured HWEEN/SOL DBC pool ${HWEEN_DBC_POOL} — account missing or unreadable; showing empty SOL-quoted fallback (not TSLA stub numbers).`,
+      FEATURED_TOKENIZED_AGENT.pairNote,
+    ],
+  };
+}
+
+/** Generic stub for non-featured demo pools only */
 function stubSnapshot(
   poolAddress: string,
   notes: string[]
@@ -258,7 +483,7 @@ function stubSnapshot(
     source: "stub",
     notes: [
       ...notes,
-      "STUB: Replace with DynamicBondingCurveClient.pool / state reads when RPC + pool exist.",
+      "STUB: Demo-only progress for non-featured pools when RPC/account missing.",
       "Keepers migrate stock-quote pairs when threshold ≥ ~$750 USD equivalent.",
     ],
   };

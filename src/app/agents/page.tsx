@@ -13,8 +13,9 @@ import {
 } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import {
-  CLAWRENA_MINT,
+  FEATURED_DBC_POOL,
   FEATURED_TOKENIZED_AGENT,
+  HWEEN_MINT,
   PRIMARY_LAUNCH_AGENT_ID,
 } from "@/lib/constants";
 import { shortenAddress } from "@/lib/utils";
@@ -65,9 +66,9 @@ export default function AgentsPage() {
         <p className="mt-1 max-w-2xl text-sm text-zinc-400">
           Live inventory from Partner API when{" "}
           <code>CLAWPUMP_API_KEY</code> is set; otherwise verified fallbacks.
-          The <strong>only</strong> primary Stocklana agent/token is{" "}
-          <strong>CLAWRENA</strong>. Other agents are inventory only — never
-          treated as the launch target for this project.
+          The <strong>only</strong> featured live Meteora DBC agent/token is{" "}
+          <strong>HWEEN</strong>. CLAWRENA and others are inventory only — never
+          treated as the featured path for this submission.
         </p>
       </div>
 
@@ -79,12 +80,13 @@ export default function AgentsPage() {
       {error && <Alert variant="danger">{error}</Alert>}
       {loading && <p className="text-sm text-zinc-500">Loading agents…</p>}
 
-      {/* Primary CLAWRENA */}
+      {/* Primary HWEEN */}
       <Card className="border-amber-500/40 bg-gradient-to-br from-amber-500/10 to-transparent">
         <CardHeader>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Star className="h-5 w-5 text-amber-400" />
-            <Badge variant="warn">Primary · CLAWRENA</Badge>
+            <Badge variant="warn">Featured · HWEEN</Badge>
+            <Badge variant="success">Live Meteora DBC</Badge>
             <Badge variant="outline">{FEATURED_TOKENIZED_AGENT.pairNote}</Badge>
             <Badge
               variant={
@@ -112,12 +114,15 @@ export default function AgentsPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="font-mono text-xs text-zinc-300 break-all">
-            Mint: {CLAWRENA_MINT}
+            Mint: {HWEEN_MINT}
+          </p>
+          <p className="font-mono text-xs text-zinc-300 break-all">
+            DBC pool: {FEATURED_DBC_POOL}
           </p>
           <p className="text-sm text-zinc-400">
-            Already launched on ClawPump (one token per agent). Stock track =
-            Meteora CLAWRENA/stock pairing plan — not a second{" "}
-            <code>/launch</code>.
+            Already launched on ClawPump (one token per agent) with a live
+            Meteora DBC pool quoted in SOL. Paid re-launch is refused —
+            dry-run/status only.
           </p>
           <div className="flex flex-wrap gap-2">
             <a
@@ -129,8 +134,11 @@ export default function AgentsPage() {
                 Open on ClawPump <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             </a>
+            <Link href={`/monitor/${FEATURED_DBC_POOL}`}>
+              <Button>DBC monitor</Button>
+            </Link>
             <Link href="/launch/clawpump">
-              <Button>Stock-pair plan</Button>
+              <Button variant="outline">Launch status</Button>
             </Link>
             <Link href={`/api/clawpump/agents/${FEATURED_TOKENIZED_AGENT.id}`}>
               <Button variant="outline">API detail</Button>
@@ -142,7 +150,7 @@ export default function AgentsPage() {
       {others.length > 0 && (
         <>
           <h2 className="text-sm font-semibold uppercase tracking-widest text-zinc-500">
-            Other agents (inventory only)
+            Other agents (inventory only — not featured)
           </h2>
           <div className="grid gap-4 md:grid-cols-2">
             {others.map((a) => {
@@ -155,7 +163,7 @@ export default function AgentsPage() {
                         {String(a.name || a.displayName || a.id)}
                       </CardTitle>
                       {isPrimary && (
-                        <Badge variant="warn">primary</Badge>
+                        <Badge variant="warn">featured</Badge>
                       )}
                       <Badge
                         variant={
